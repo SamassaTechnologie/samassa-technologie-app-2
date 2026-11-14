@@ -14,16 +14,31 @@
   function completer() { var ex = {}; cfg.services.forEach(function (x) { ex[x.n] = 1; }); var n = 0; TOUS.forEach(function (g) { g[1].forEach(function (nom) { if (!ex[nom]) { cfg.services.push({ n: nom, p: 0, c: g[0] }); n++; } }); }); return n; }
   if (!cfg.init2) { cfg.init2 = 1; cfg.services = cfg.services.filter(function (x) { return !(/^(Photos d'identité \(4 photos\)|Impression \/ photocopie|Réparation ordinateur \(diagnostic\))/.test(x.n) && x.c === 'Services'); }); completer(); }
   var CH = ['nom', 'tel', 'adr', 'slogan', 'horaires', 'promo', 'email'];
+  if (!cfg.horaires) cfg.horaires = 'Lundi – Samedi, 07h00 – 19h00';
   CH.forEach(function (k) { if (cfg[k] != null) $('cg-' + k).value = cfg[k]; });
   function sauver() { CH.forEach(function (k) { cfg[k] = $('cg-' + k).value.trim(); }); try { localStorage.setItem(K, JSON.stringify(cfg)); } catch (e) {} }
   function rendre() {
     var st = stock().filter(function (s) { return Number(s.pv) > 0 && Number(s.qty) > 0; });
     $('cg-stock').innerHTML = st.length ? st.map(function (s) { return '<div class="row"><label><input type="checkbox" data-s="' + s.id + '"' + (cfg.exclus.indexOf(s.id) < 0 ? ' checked' : '') + '> ' + H(s.name) + '</label><span>' + Number(s.pv).toLocaleString('fr-FR') + ' F · ' + s.qty + ' en stock</span></div>'; }).join('') : '<div class="note">Aucun produit en stock avec un prix de vente. Ajoutez-en dans Stock.</div>';
     var cats = {}; cfg.services.forEach(function (x, i) { (cats[x.c || 'Services'] = cats[x.c || 'Services'] || []).push([x, i]); });
-    $('cg-serv').innerHTML = Object.keys(cats).map(function (c) { return '<div class="m" style="margin:10px 0 2px;font-weight:700">' + H(c) + '</div>' + cats[c].map(function (e) { return '<div class="row"><span class="sv">' + H(e[0].n) + '<input type="text" class="dsc" data-d="' + e[1] + '" maxlength="140" value="' + H(e[0].d != null ? e[0].d : (Catalogue.DESCRIPTIONS[e[0].n] || '')) + '" placeholder="Description courte (facultatif)" aria-label="Description de ' + H(e[0].n) + '"></span><span><input type="number" class="pxs" data-p="' + e[1] + '" value="' + (Number(e[0].p) || '') + '" placeholder="Sur demande" inputmode="numeric" style="width:96px;padding:6px"> F <button class="b g2" data-x="' + e[1] + '">🗑️</button></span></div>'; }).join(''); }).join('') || '<div class="note">Aucun service.</div>';
+    var pub = cfg.services.filter(function (x) { return !x.off; }).length;
+    $('cg-serv').innerHTML = (cfg.services.length ? '<div class="note" id="cg-compte" style="margin:0 0 6px;font-weight:700">' + pub + ' service(s) publié(s) sur ' + cfg.services.length + ' — décochez ceux que vous ne voulez pas afficher.</div>' : '') + Object.keys(cats).map(function (c) {
+      var tous = cats[c].every(function (e) { return !e[0].off; });
+      return '<div class="cat-h"><label><input type="checkbox" data-cat="' + H(c) + '"' + (tous ? ' checked' : '') + '> ' + H(c) + '</label><small>' + cats[c].filter(function (e) { return !e[0].off; }).length + '/' + cats[c].length + '</small></div>' + cats[c].map(function (e) {
+        var x = e[0], i = e[1];
+        return '<div class="srv' + (x.off ? ' off' : '') + '"><label class="srv-n"><input type="checkbox" data-on="' + i + '"' + (x.off ? '' : ' checked') + '> <span>' + H(x.n) + '</span></label>'
+          + '<input type="text" class="dsc" data-d="' + i + '" maxlength="140" value="' + H(x.d != null ? x.d : (Catalogue.DESCRIPTIONS[x.n] || '')) + '" placeholder="Description courte (facultatif)" aria-label="Description de ' + H(x.n) + '">'
+          + '<div class="srv-b"><input type="number" class="pxs" data-p="' + i + '" value="' + (Number(x.p) || '') + '" placeholder="Prix sur demande" inputmode="numeric" aria-label="Prix de ' + H(x.n) + '"><span>F CFA</span><button class="b g2" data-x="' + i + '" aria-label="Supprimer ' + H(x.n) + '">🗑️</button></div></div>';
+      }).join('');
+    }).join('') || '<div class="note">Aucun service.</div>';
   }
   document.addEventListener('input', function (e) { var k = e.target.dataset && e.target.dataset.d; if (k === undefined || !e.target.classList.contains('dsc')) return; cfg.services[Number(k)].d = e.target.value; sauver(); });
   document.addEventListener('input', function (e) { var i = e.target.dataset && e.target.dataset.p; if (i === undefined || !e.target.classList.contains('pxs')) return; cfg.services[Number(i)].p = Number(e.target.value) || 0; sauver(); });
+  document.addEventListener('change', function (e) {
+    var d = e.target.dataset || {};
+    if (d.on !== undefined) { cfg.services[Number(d.on)].off = !e.target.checked; sauver(); rendre(); return; }
+    if (d.cat !== undefined) { cfg.services.forEach(function (x) { if ((x.c || 'Services') === d.cat) x.off = !e.target.checked; }); sauver(); rendre(); }
+  });
   document.addEventListener('change', function (e) { var s = e.target.dataset && e.target.dataset.s; if (s === undefined) return; var id = isNaN(s) ? s : Number(s), i = cfg.exclus.indexOf(id); if (e.target.checked && i >= 0) cfg.exclus.splice(i, 1); if (!e.target.checked && i < 0) cfg.exclus.push(id); sauver(); });
   document.addEventListener('click', async function (e) {
     var t = e.target; if (t.dataset && t.dataset.x !== undefined) { cfg.services.splice(Number(t.dataset.x), 1); sauver(); rendre(); return; }

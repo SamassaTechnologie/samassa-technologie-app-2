@@ -419,3 +419,10 @@ test('impression mobile : coupes de pages, PDF valide, nom de fichier', () => {
   const lignes = t.slice(x).split('\n').slice(3, 3 + 8); lignes.forEach((l, i) => { const off = Number(l.slice(0, 10)); assert.equal(t.slice(off, off + String(i + 1).length + 6), (i + 1) + ' 0 obj'); });
   assert.equal(I.nomFichier('Reçu de Paiement REC-001'), 'Recu-de-Paiement-REC-001.pdf'); assert.equal(I.nomFichier(''), 'document.pdf');
 });
+
+test('catalogue: un service décoché n\'est pas publié', () => {
+  delete require.cache[require.resolve('../catalogue.js')]; require('../catalogue.js');
+  const C = (global.window && global.window.Catalogue) || globalThis.Catalogue;
+  const l = C.articles([], { services: [{ n: 'A', p: 100, c: 'X' }, { n: 'B', p: 0, c: 'X', off: true }, { n: 'C', p: 0, c: 'Y', off: false }] });
+  assert.deepEqual(l.map(x => x[0]), ['A', 'C']);
+});

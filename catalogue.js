@@ -57,7 +57,7 @@
   function articles(stock, cfg) {
     var ex = {}; (cfg.exclus || []).forEach(function (id) { ex[id] = 1; });
     var l = (stock || []).filter(function (s) { return Number(s.pv) > 0 && Number(s.qty) > 0 && !ex[s.id]; }).map(function (s) { return [String(s.name), Math.round(Number(s.pv)), String(s.cat || 'Matériel')]; });
-    (cfg.services || []).forEach(function (s) { if (!(s.n && Number(s.p) >= 0)) return; var a = [String(s.n), Math.round(Number(s.p)), String(s.c || 'Services')], d = s.d != null ? String(s.d).trim() : (DESCRIPTIONS[s.n] || ''); if (d) a.push(d.slice(0, 140)); l.push(a); });
+    (cfg.services || []).forEach(function (s) { if (s.off || !(s.n && Number(s.p) >= 0)) return; var a = [String(s.n), Math.round(Number(s.p)), String(s.c || 'Services')], d = s.d != null ? String(s.d).trim() : (DESCRIPTIONS[s.n] || ''); if (d) a.push(d.slice(0, 140)); l.push(a); });
     return l;
   }
   /* Lien court : le catalogue est enregistré dans la base Firebase (écriture réservée au compte connecté) puis relu SANS connexion pour vérifier que le lien fonctionnera chez vos clients. */
