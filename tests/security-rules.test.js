@@ -11,7 +11,7 @@ test('la lecture des données métier exige un rôle Firebase attribué', () => 
   assert.equal(store['.read'], undefined, 'aucune autorisation de lecture générale au niveau boutique');
   assert.match(store.$key['.read'], /auth != null/);
   assert.match(store.$key['.read'], /user_roles/);
-  assert.match(store.$key['.read'], /exists\(\)/);
+  for (const role of ['administrateur', 'caissier', 'technicien', 'responsable_stock']) assert.ok(store.$key['.read'].includes(role), 'rôle autorisé absent : ' + role);
   assert.match(store.$key['.read'], /\$key != 'user_roles'/);
   assert.match(store.$key['.read'], /\$key != 'analytics'/);
 });
