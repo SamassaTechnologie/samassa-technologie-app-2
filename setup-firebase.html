@@ -176,21 +176,19 @@ a.ext-link:hover{text-decoration:underline}
           <div style="display:flex;gap:10px;align-items:flex-start"><span style="background:#059669;color:white;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">1</span><span>Dans le menu gauche, cliquez sur <strong>"Realtime Database"</strong> (sous "Build")</span></div>
           <div style="display:flex;gap:10px;align-items:flex-start"><span style="background:#059669;color:white;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">2</span><span>Cliquez <strong>"Créer une base de données"</strong></span></div>
           <div style="display:flex;gap:10px;align-items:flex-start"><span style="background:#059669;color:white;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">3</span><span>Choisissez l'emplacement : <strong>europe-west1 (Belgium)</strong> → Cliquez "Suivant"</span></div>
-          <div style="display:flex;gap:10px;align-items:flex-start"><span style="background:#059669;color:white;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">4</span><span>Choisissez <strong>"Démarrer en mode test"</strong> → Cliquez "Activer"</span></div>
+          <div style="display:flex;gap:10px;align-items:flex-start"><span style="background:#059669;color:white;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">4</span><span>Choisissez le mode verrouillé (règles de sécurité activées) → Cliquez "Activer". Ne choisissez jamais le mode test pour une base contenant des données réelles.</span></div>
           <div style="display:flex;gap:10px;align-items:flex-start"><span style="background:#059669;color:white;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">5</span><span>Allez dans l'onglet <strong>"Règles" (Rules)</strong>, remplacez tout le contenu par :</span></div>
         </div>
       </div>
-      <div class="code-box">
-        <button class="copy-btn" onclick="copyCode(this,`{\n  &quot;rules&quot;: {\n    &quot;.read&quot;: true,\n    &quot;.write&quot;: true\n  }\n}`)">Copier</button>
-{
-  "rules": {
-    ".read": true,
-    ".write": true
-  }
-}
+      <div class="warning">
+        <strong>🔒 Important — ne pas ouvrir la base</strong>
+        N'utilisez jamais <code>".read": true</code> ou <code>".write": true</code> à la racine : cela exposerait ou rendrait modifiables les données de la boutique.
       </div>
-      <div style="display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--text2);margin-top:6px"><span style="background:#059669;color:white;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;flex-shrink:0">6</span><span>Cliquez <strong>"Publier"</strong> pour enregistrer les règles</span></div>
-
+      <div class="code-box">
+        # Depuis la racine du dépôt, après installation de Firebase CLI :
+        firebase deploy --only database
+      </div>
+      <p style="font-size:13px;color:var(--text2);line-height:1.7">Cette commande publie le fichier <code>database.rules.json</code> du projet lié à votre compte Firebase. Vérifiez le projet cible avec <code>firebase use</code> avant toute publication. Pour initialiser le premier administrateur, créez manuellement son entrée <code>user_roles/UID</code> dans Firebase Console avec un compte propriétaire de confiance ; l'application ne permet plus à un utilisateur de s'auto-attribuer le rôle administrateur.</p>
       <div class="tip">
         <strong>💡 Notez l'URL de votre base de données</strong>
         Elle ressemble à : <code>https://samassa-kayes-default-rtdb.europe-west1.firebasedatabase.app</code><br>
