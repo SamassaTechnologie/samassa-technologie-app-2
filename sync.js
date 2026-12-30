@@ -369,11 +369,21 @@ const SyncEngine = {
 
   /* Identifier un item de façon unique */
   _id(item) {
-    return item.number
-        || item.id
-        || item.recuNumber
-        || (item.date + '_' + (item.desc || '') + '_' + (item.amount || ''))
-        || JSON.stringify(item);
+    if (!item || typeof item !== 'object') return String(item);
+    const primary = item.number || item.id || item.recuNumber;
+    if (primary !== undefined && primary !== null && String(primary).trim() !== '') {
+      return String(primary);
+    }
+    /* N'utiliser la clé composite que si elle contient une vraie donnée.
+       En JavaScript, undefined + '_' produit une chaîne truthy et faisait
+       entrer des objets incomplets en collision. */
+    const date = item.date || item.createdAt || item.timestamp;
+    const desc = item.desc || item.description || item.name;
+    const amount = item.amount ?? item.total ?? item.montant;
+    if (date != null || desc != null || amount != null) {
+      return [date ?? '', desc ?? '', amount ?? ''].join('_');
+    }
+    return JSON.stringify(item);
   },
 
   /* Parser JSON de façon sûre */
