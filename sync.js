@@ -190,15 +190,41 @@ const SyncEngine = {
       if (!this._queue.includes(key)) this._queue.push(key);
       return;
     }
-    const data = localStorage.getItem(key) || '[]';
+
+    /* Une clé absente n'est jamais interprétée comme une demande d'effacement. */
+    const localRaw = localStorage.getItem(key);
+    if (localRaw === null) return;
+
     try {
+      const remote = await this._restGet(key);
+      const remoteList = remote && typeof remote === 'object' && 'data' in remote
+        ? this._parse(remote.data)
+        : [];
+      const localList = this._parse(localRaw);
+
+      /* Fusion non destructive : les éléments locaux actualisés sont prioritaires,
+         mais aucun élément distant absent localement n'est supprimé implicitement. */
+      const merged = new Map();
+      remoteList.forEach(item => merged.set(this._id(item), item));
+      localList.forEach(item => merged.set(this._id(item), item));
+      const safeList = Array.from(merged.values());
+      const safeData = JSON.stringify(safeList);
+
+      /* Réconcilier le stockage local sans déclencher l'intercepteur. */
+      if (safeData !== localRaw && this._origSet) {
+        this._block = true;
+        try { this._origSet(key, safeData); }
+        finally { this._block = false; }
+      }
+
       await this._restPut(key, {
-        data,
-        device:    this._deviceId(),
+        data: safeData,
+        device: this._deviceId(),
         updatedAt: Date.now(),
-        count:     this._parse(data).length
+        count: safeList.length
       });
     } catch (e) {
+      this._block = false;
       console.warn('[Sync] push échoué:', key, e.message);
       if (!this._queue.includes(key)) this._queue.push(key);
     }
