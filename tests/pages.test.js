@@ -480,7 +480,7 @@ test('synchronisation : le push conserve le distant et privilégie le local à I
   ctx.__written = null;
   vm.runInContext(`SyncEngine.db = {}; SyncEngine.online = true;
     SyncEngine._origSet = (k, v) => localStorage.setItem(k, v);
-    SyncEngine._restGet = async () => globalThis.__remote;
+    SyncEngine._restGet = async () => ({ data: globalThis.__remote });
     SyncEngine._restPut = async (k, v) => { globalThis.__written = v; };
     SyncEngine._deviceId = () => 'device-test';
   `, ctx);
