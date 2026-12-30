@@ -426,3 +426,70 @@ test('catalogue: un service décoché n\'est pas publié', () => {
   const l = C.articles([], { services: [{ n: 'A', p: 100, c: 'X' }, { n: 'B', p: 0, c: 'X', off: true }, { n: 'C', p: 0, c: 'Y', off: false }] });
   assert.deepEqual(l.map(x => x[0]), ['A', 'C']);
 });
+
+test('synchronisation : identifiants stables et sans collision pour objets incomplets', () => {
+  const mem = new Map();
+  const ctx = {
+    window: { addEventListener() {} },
+    navigator: { onLine: true },
+    document: { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelectorAll: () => [], createElement: () => ({}) , head: { appendChild() {} } },
+    localStorage: { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    console, setTimeout, clearTimeout, AbortSignal, fetch: async () => { throw new Error('fetch inattendu'); }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(lire('sync.js'), ctx);
+  const ids = vm.runInContext(`[
+    SyncEngine._id({ id: 12 }),
+    SyncEngine._id({ number: 'R-1' }),
+    SyncEngine._id({ date: '2026-12-01', desc: 'Vente', amount: 500 }),
+    SyncEngine._id({ other: 'A' }),
+    SyncEngine._id({ other: 'B' }),
+    SyncEngine._id(null)
+  ]`, ctx);
+  assert.deepEqual(Array.from(ids), ['12', 'R-1', '2026-12-01_Vente_500', '{"other":"A"}', '{"other":"B"}', 'null']);
+});
+
+test('synchronisation : une clé locale absente ne déclenche aucun PUT', async () => {
+  const mem = new Map(), ctx = {
+    window: { addEventListener() {} }, navigator: { onLine: true },
+    document: { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelectorAll: () => [], createElement: () => ({}), head: { appendChild() {} } },
+    localStorage: { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    console, setTimeout, clearTimeout, AbortSignal
+  };
+  vm.createContext(ctx); vm.runInContext(lire('sync.js'), ctx);
+  let gets = 0, puts = 0;
+  vm.runInContext(`SyncEngine.db = {}; SyncEngine.online = true;
+    SyncEngine._restGet = async () => { globalThis.__gets++; return []; };
+    SyncEngine._restPut = async () => { globalThis.__puts++; };
+  `, Object.assign(ctx, { __gets: 0, __puts: 0 }));
+  await vm.runInContext(`SyncEngine._push('cle-absente')`, ctx);
+  gets = ctx.__gets; puts = ctx.__puts;
+  assert.equal(gets, 0); assert.equal(puts, 0);
+});
+
+test('synchronisation : le push conserve le distant et privilégie le local à ID égal', async () => {
+  const mem = new Map([['samassa_test', JSON.stringify([{ id: 'A', value: 'local' }, { id: 'C', value: 'local-seul' }])]]);
+  const ctx = {
+    window: { addEventListener() {} }, navigator: { onLine: true },
+    document: { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelectorAll: () => [], createElement: () => ({}), head: { appendChild() {} } },
+    localStorage: { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    console, setTimeout, clearTimeout, AbortSignal
+  };
+  vm.createContext(ctx); vm.runInContext(lire('sync.js'), ctx);
+  ctx.__remote = [{ id: 'A', value: 'distant-ancien' }, { id: 'B', value: 'distant-seul' }];
+  ctx.__written = null;
+  vm.runInContext(`SyncEngine.db = {}; SyncEngine.online = true;
+    SyncEngine._origSet = (k, v) => localStorage.setItem(k, v);
+    SyncEngine._restGet = async () => globalThis.__remote;
+    SyncEngine._restPut = async (k, v) => { globalThis.__written = v; };
+    SyncEngine._deviceId = () => 'device-test';
+  `, ctx);
+  await vm.runInContext(`SyncEngine._push('samassa_test')`, ctx);
+  const saved = JSON.parse(ctx.__written.data);
+  assert.deepEqual(saved, [
+    { id: 'A', value: 'local' },
+    { id: 'B', value: 'distant-seul' },
+    { id: 'C', value: 'local-seul' }
+  ]);
+  assert.deepEqual(JSON.parse(mem.get('samassa_test')), saved);
+});
