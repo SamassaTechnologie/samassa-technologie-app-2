@@ -35,6 +35,17 @@ body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased
 .log{background:#0A1628;border-radius:10px;padding:14px 16px;font-family:monospace;font-size:11px;color:#86EFAC;max-height:180px;overflow-y:auto;margin-top:14px;line-height:1.8}
 .warn-box{background:#FFF8EE;border:1.5px solid #FDE68A;border-radius:10px;padding:12px 14px;font-size:12px;color:#92400E;line-height:1.7;margin-bottom:14px}
 @media(max-width:600px){.stats-grid{grid-template-columns:1fr 1fr}}
+#coffre{font-size:13px;line-height:1.5}
+#coffre [hidden],#coffre[hidden]{display:none!important}
+#coffre label,#coffre summary{display:block;font-weight:700;margin-top:14px}
+#coffre input,#coffre select{font:inherit;font-size:16px;box-sizing:border-box;width:100%;padding:10px;border:1px solid #94abc1;border-radius:9px;margin:6px 0 12px;min-height:44px}
+#coffre .btn{min-height:44px;justify-content:center;white-space:normal}
+#coffre .btn:disabled{opacity:.55;cursor:wait}
+#coffre .coffre-actions{display:flex;flex-wrap:wrap;gap:8px}
+#coffre-etat{margin-top:14px;border-left:3px solid #0785b9;padding:8px 12px;background:rgba(24,147,206,.09);font-weight:600}
+#coffre summary{display:list-item;cursor:pointer}
+#coffre-detail{padding-left:16px;overflow-wrap:anywhere}
+@media(max-width:520px){#coffre .btn{width:100%}}
 </style>
 <link rel="stylesheet" href="theme-dark-pages.css?v=2">
 <script src="theme.js?v=3"></script>
@@ -53,6 +64,38 @@ body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased
     <p>Protégez vos données · Exportez vers un fichier · Restaurez depuis une sauvegarde</p>
   </div>
 
+  <section class="card" id="coffre" hidden aria-labelledby="coffre-titre">
+    <h2 id="coffre-titre">Coffre chiffré en ligne</h2>
+    <p>Conservez une copie des données métier de cet appareil dans le Firebase du magasin. Chaque envoi crée une nouvelle version. Les comptes et mots de passe sont exclus.</p>
+    <div class="warn-box">Utilisez une phrase unique de 16 caractères minimum, différente du mot de passe de connexion. Gardez-la en lieu sûr, hors du téléphone : elle n’est ni enregistrée ni récupérable.</div>
+    <label for="coffre-cle">Phrase secrète de la copie</label>
+    <input type="password" id="coffre-cle" autocomplete="new-password" spellcheck="false" maxlength="512" minlength="16">
+    <label for="coffre-confirm">Répétez-la uniquement pour créer une copie</label>
+    <input type="password" id="coffre-confirm" autocomplete="new-password" spellcheck="false" maxlength="512">
+    <p><label><input type="checkbox" id="coffre-auto" style="width:20px;min-height:20px;vertical-align:middle"> Après cette copie, sauvegarder aussi à l’ouverture de l’accueil les jours suivants (7 copies supplémentaires maximum, une par jour).</label></p>
+    <p>Option réservée à votre appareil personnel. Une clé utilisable uniquement pour chiffrer restera dans ce navigateur. Les copies occupent de l’espace Firebase. Aucune ancienne copie ne sera supprimée.</p>
+    <div id="coffre-suivi" role="status"></div>
+    <button type="button" class="btn" id="coffre-stop" hidden>Arrêter les copies automatiques</button>
+    <div class="coffre-actions">
+      <button type="button" class="btn btn-blue" id="coffre-creer">Chiffrer et sauvegarder</button>
+      <button type="button" class="btn" id="coffre-liste">Charger l’historique</button>
+    </div>
+    <div id="coffre-versions" hidden>
+      <label for="coffre-choix">Version à vérifier</label>
+      <select id="coffre-choix"></select>
+      <button type="button" class="btn btn-blue" id="coffre-verifier">Déchiffrer et vérifier</button>
+    </div>
+    <div role="status" id="coffre-etat">Chargez l’historique pour retrouver une copie.</div>
+    <div id="coffre-apercu" hidden>
+      <details><summary>Détail des rubriques</summary><ul id="coffre-detail"></ul></details>
+      <p>Seules les rubriques totalement absentes seront ajoutées sur cet appareil. Les rubriques existantes, même vides, restent intactes. Les ajouts pourront ensuite être synchronisés normalement.</p>
+      <div class="coffre-actions">
+        <button type="button" class="btn btn-green" id="coffre-restaurer">Ajouter les rubriques absentes</button>
+        <button type="button" class="btn" id="coffre-fermer">Fermer l’aperçu</button>
+      </div>
+    </div>
+  </section>
+
   <!-- Stats -->
   <div class="stats-grid">
     <div class="stat"><strong id="st-docs">0</strong><span>Documents</span></div>
@@ -66,7 +109,7 @@ body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased
   <!-- Sauvegarde -->
   <div class="card">
     <h2>📤 Sauvegarder toutes les données</h2>
-    <p>Exporte toutes vos données (clients, documents, stock, mouvements de caisse) dans un fichier JSON que vous pouvez stocker sur votre téléphone, une clé USB ou envoyer par WhatsApp.</p>
+    <p>Ce fichier JSON est <strong>non chiffré</strong>. Toute personne qui y a accès peut le lire. Pour une copie protégée, utilisez le coffre en ligne.</p>
     <button class="btn btn-green" onclick="doBackup()">📥 Télécharger la sauvegarde (.json)</button>
     <button class="btn btn-blue" onclick="shareBackup()" style="margin-left:10px">💬 Partager via WhatsApp</button>
   </div>
@@ -84,7 +127,7 @@ body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased
     <div class="warn-box">
       ⚠️ <strong>Attention :</strong> La restauration <strong>remplace</strong> toutes les données actuelles par celles de la sauvegarde. Effectuez d'abord une sauvegarde si vous avez des données récentes non sauvegardées.
     </div>
-    <div class="restore-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="ev.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
+    <div class="restore-zone" id="dropZone" onclick="document.getElementById('fileInput').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="handleDrop(event)">
       <div class="icon">📂</div>
       <p>Cliquez ou glissez votre fichier de sauvegarde ici</p>
       <small>Fichier .json exporté par SAMASSA PRO</small>
@@ -234,6 +277,7 @@ window.addEventListener('load', loadStats);
 window.addEventListener('load', () => { if (window.AutoBackup) AutoBackup.afficher(document.getElementById('auto-copies'), loadStats); });
 </script>
 <script>if('serviceWorker'in navigator)navigator.serviceWorker.register('service-worker.js');</script>
+<script defer src="coffre.js?v=2"></script>
 <script src="app-moderne.js?v=1" defer></script>
 <script src="maj2026.js?v=3" defer></script>
 </body>

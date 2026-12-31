@@ -106,3 +106,30 @@
   body { overflow-x: hidden; }
 }
 @media print { .mj-glisser, .mj-sugg, .mj-aide { display: none !important; } }
+
+/* SAMASSA • ergonomie tactile, zones sûres et consultation sans mouvement. */
+@media screen {
+  :root { --sam-tap:44px; --sam-focus:#0086ad; }
+  :where(button,a,input,textarea,select,[role="button"]):focus-visible {
+    outline:3px solid var(--sam-focus);outline-offset:3px;
+  }
+  :where(button,[role="button"],a.btn,.btn,.tab,.pill) { touch-action:manipulation; }
+  :where(input,textarea,select){scroll-margin-block:90px 120px}
+  :where(.kpi-val,.amount,.money,.montant,.total){font-variant-numeric:tabular-nums}
+  :where(.modal-body,.table-wrap,.table-responsive,.doc-inner) {overscroll-behavior-x:contain}
+}
+@media screen and (max-width:768px) {
+  html { -webkit-text-size-adjust:100%; scroll-padding-bottom:calc(90px + env(safe-area-inset-bottom,0px)) }
+  .bottom-nav { padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important }
+  .b,.btn,.btn-hero,.tab,.st-b,.act button,.pri,.qs-btn,.scan-btn,.period-btn,.filter-btn,.chips button{min-height:var(--sam-tap)}
+  .remove-btn { min-width:40px;min-height:40px }
+  .modal-body { max-height:75dvh;overflow-y:auto; -webkit-overflow-scrolling:touch }
+  .table-wrap,.table-responsive { max-width:100%; overflow-x:auto; -webkit-overflow-scrolling:touch }
+  :where(.card,.panel,.kpi,.module,.content,.main) {min-width:0}
+  :where(.toolbar,.actions,.filters){flex-wrap:wrap}
+  :where(.toolbar,.actions,.filters)>*{max-width:100%}
+  .kpi-grid .kpi .kpi-val {font-size:clamp(15px,4.55vw,20px)!important;overflow-wrap:anywhere}
+}
+@media screen and (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important }
+}

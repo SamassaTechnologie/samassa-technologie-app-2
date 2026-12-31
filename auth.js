@@ -8,6 +8,11 @@ const ROLE_DEFINITIONS = {
   responsable_stock: { label:'Responsable stock', icon:'📦', pages:['index.html','rapports.html','clients.html','stock.html','facture_materiel.html','facture.html'], permissions:['reports','stock','sales'] }
 };
 const ROLE_PAGE_RULES = {
+  'gestion.html':['administrateur'], 'inventaire.html':['administrateur','responsable_stock'],
+  'photo-identite.html':['administrateur','caissier'], 'recu_photo.html':['administrateur'],
+  'relances.html':['administrateur','caissier'], 'marketing.html':['administrateur'],
+  'abonnements.html':['administrateur'], 'prospects.html':['administrateur'],
+  'parc.html':['administrateur'], 'projets.html':['administrateur'], 'catalogue-gestion.html':['administrateur'],
   'cyber-docs.html':['administrateur','caissier'], 'utilisateurs.html':['administrateur'], 'journal.html':['administrateur'], 'analytics.html':['administrateur'], 'settings.html':['administrateur'], 'setup-firebase.html':['administrateur'], 'backup.html':['administrateur'], 'recu.html':['administrateur','caissier'], 'facture.html':['administrateur','caissier','responsable_stock'], 'facture_cyber.html':['administrateur','caissier'], 'recu_cyber.html':['administrateur','caissier'], 'recu_vente.html':['administrateur','caissier'], 'devis.html':['administrateur','caissier','technicien'],
   'bon_reparation.html':['administrateur','technicien'], 'suivi_reparations.html':['administrateur','technicien'], 'rentabilite.html':['administrateur'], 'assistant.html':['administrateur'], 'postes.html':['administrateur','caissier'], 'contrats.html':['administrateur','caissier'], 'commandes.html':['administrateur','responsable_stock'], 'rapprochement.html':['administrateur'], 'intervention.html':['administrateur','technicien'], 'stock.html':['administrateur','technicien','responsable_stock'], 'facture_materiel.html':['administrateur','responsable_stock'],
   'rapports.html':['administrateur','caissier','technicien','responsable_stock'], 'clients.html':['administrateur','caissier','technicien','responsable_stock'], 'index.html':['administrateur','caissier','technicien','responsable_stock'], 'employes.html':['administrateur'], 'compta.html':['administrateur'], 'iloveapi.html':['administrateur','caissier','technicien','responsable_stock'], 'scanner.html':['administrateur','caissier','technicien','responsable_stock']
@@ -36,19 +41,22 @@ const Auth = {
     const data=await r.json();
     if(!data || !data.role) throw new Error('role-not-assigned');
     if(data.disabled) throw new Error('compte-désactivé');
-    if(!ROLE_DEFINITIONS[data.role]) throw new Error('role-invalid');
+    if(!Object.hasOwn(ROLE_DEFINITIONS,data.role)) throw new Error('role-invalid');
     this.role=data.role;
     localStorage.setItem('_samassa_role_'+user.uid,this.role);
     document.documentElement.dataset.role=this.role;
+    if (typeof window.dispatchEvent==='function' && typeof CustomEvent==='function')
+      window.dispatchEvent(new CustomEvent('samassa:role',{detail:{role:this.role}}));
     return this.role;
   },
   roleInfo(){return ROLE_DEFINITIONS[this.role]||ROLE_DEFINITIONS.caissier;},
-  can(permission){return this.role==='administrateur'||!!this.roleInfo().permissions.includes(permission);},
-  canPage(file){const allowed=ROLE_PAGE_RULES[file];return !allowed||allowed.includes(this.role);},
+  can(permission){return this.role==='administrateur'||(!!this.role && !!ROLE_DEFINITIONS[this.role]?.permissions?.includes(permission));},
+  canPage(file){const name=String(file||'').split(/[?#]/)[0].split('/').pop()||'index.html';
+    const allowed=ROLE_PAGE_RULES[name];return Array.isArray(allowed)&&allowed.includes(this.role);},
   async login(email,password){this.lastError='';try{const auth=await this.ready();await auth.signInWithEmailAndPassword(String(email).trim(),password);return true;}catch(error){this.lastError=this._message(error);return false;}},
   async check(){
     if(window.location.pathname.endsWith('login.html'))return;
-    try{const auth=await this.ready();const user=await new Promise((resolve,reject)=>{const unsub=auth.onAuthStateChanged(u=>{unsub();u?resolve(u):reject(new Error('not-authenticated'));});});await this.loadRole(user);const file=window.location.pathname.split('/').pop()||'index.html';if(!this.canPage(file)){alert(`Accès refusé : votre rôle « ${this.roleInfo().label} » ne permet pas d’ouvrir cette page.`);window.location.replace('index.html?access=denied');}}
+    try{const auth=await this.ready();const user=await new Promise((resolve,reject)=>{const unsub=auth.onAuthStateChanged(u=>{unsub();u?resolve(u):reject(new Error('not-authenticated'));});});await this.loadRole(user);const file=window.location.pathname.split('/').pop()||'index.html';if(!this.canPage(file)){alert(`Accès refusé : votre rôle « ${this.roleInfo().label} » ne permet pas d’ouvrir cette page.`);window.location.replace('index.html?access=denied');return false;}return true;}
     catch(e){localStorage.setItem('_samassa_login_target',window.location.href);window.location.replace('login.html');}
   },
   async logout(){try{const auth=await this.ready();await auth.signOut();}catch{}window.location.replace('login.html');},
@@ -58,5 +66,19 @@ const Auth = {
   addLogoutButton(){const topbar=document.querySelector('.topbar');if(!topbar||document.getElementById('logout-btn'))return;const badge=document.createElement('span');badge.id='role-badge';badge.textContent='🔐';badge.title='Rôle';badge.style.cssText='font-size:12px;color:#3D5470;padding:6px 8px';topbar.appendChild(badge);const btn=document.createElement('button');btn.id='logout-btn';btn.textContent='🔒 Déco.';btn.style.cssText='background:rgba(220,38,38,.15);border:1px solid rgba(220,38,38,.3);color:#B91C1C;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0';btn.onclick=()=>{if(confirm('Voulez-vous vous déconnecter ?'))this.logout();};topbar.appendChild(btn);setTimeout(()=>{if(this.role&&badge){badge.textContent=this.roleInfo().icon+' '+this.roleInfo().label;badge.title=this.roleInfo().label;}},500);}
 };
 
-Auth.check();
+Auth.accessReady=Auth.check();
+Auth.accessReady.then(granted=>{
+  if(!granted)return;
+  const filterLinks=()=>{
+    for(const a of document.querySelectorAll('a[href]')){
+      let u;
+      try {u=new URL(a.href,location.href);}catch{continue;}
+      if(u.origin!==location.origin||!/^\/[\w-]+\.html$/.test(u.pathname))continue;
+      const name=u.pathname.slice(1);
+      if(['login.html','verifier.html','catalogue.html'].includes(name))continue;
+      if(!Auth.canPage(name)){a.hidden=true;a.style.setProperty('display','none','important');}
+    }
+  };
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',filterLinks,{once:true});else filterLinks();
+});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>Auth.addLogoutButton());else Auth.addLogoutButton();

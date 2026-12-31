@@ -8,22 +8,86 @@ body{font-family:Inter,system-ui,sans-serif}.wrap{max-width:820px;margin:72px au
 .tools{display:flex;gap:6px;margin-top:8px}.tools button{border:0;background:#EEF2FF;color:#3730A3;border-radius:7px;padding:5px 9px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
 .bar{display:flex;gap:8px;position:sticky;bottom:8px;background:#F1F5F9;padding:6px 0}.bar input{flex:1;min-width:0;padding:12px;border:1.5px solid #D8E4EF;border-radius:12px;font:inherit;font-size:14px}.bar button{background:#7C3AED;color:#fff;border:0;border-radius:12px;padding:0 18px;font-weight:800;cursor:pointer;font-size:14px}.bar button:disabled{opacity:.5}
 .note{font-size:11px;color:#64748B;margin-top:10px;line-height:1.5}details{margin-top:10px;font-size:11px;color:#64748B}pre{white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid #E2ECF5;border-radius:8px;padding:8px;max-height:220px;overflow:auto;font-size:10px}
+#atelier{margin:16px 0;font-size:14px;color:#142d45}
+#atelier [hidden]{display:none!important}
+.at-modes,.at-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#atelier button,#atelier a{font:inherit;font-weight:650;cursor:pointer;min-height:44px;border-radius:10px;border:1px solid #c7d5e4;background:#fff;color:#173c64;padding:10px 13px;text-decoration:none}
+#atelier a{display:inline-flex;align-items:center;box-sizing:border-box}
+#atelier .at-primary,#atelier [aria-pressed=true]{background:#143c64;color:white;border-color:#143c64}
+#atelier :focus-visible{outline:3px solid #0d88c7;outline-offset:2px}
+#at-doc{border:1px solid #d8e4ef;border-radius:16px;background:#fff;padding:clamp(12px,3vw,22px);margin-top:12px}
+#atelier label{display:block;font:600 13px/1.45 system-ui;color:#254567;margin:12px 0;min-width:0}
+#atelier input,#atelier textarea{display:block;width:100%;box-sizing:border-box;border:1px solid #b8c9d9;border-radius:9px;background:#fbfdff;color:#0a1628;min-height:44px;padding:10px;font:400 16px/1.45 system-ui;margin-top:4px}
+#atelier textarea{resize:vertical}
+.at-note,#at-status{color:#36577a;font-size:13px;line-height:1.6;margin:0}
+#at-status:not(:empty){margin-top:12px}
+.at-line{display:grid;grid-template-columns:minmax(0,1fr) 80px 146px 44px;align-items:end;gap:8px;padding:8px 0;border-top:1px solid #e3eaf3}
+#atelier .at-line label{margin:0}
+#at-total{margin-left:auto;font-weight:750;color:#09594f}
+#at-ia .chip,#at-ia .tools button{min-height:44px}
+#at-ia .bar{bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+@media(max-width:600px){.at-line{grid-template-columns:66px minmax(0,1fr) 44px}.at-line label:first-child{grid-column:1/-1}.at-modes{display:grid;grid-template-columns:repeat(2,1fr)}#atelier .at-modes button{padding:8px 4px}.wrap{margin-top:78px;padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}}
 </style><link rel="stylesheet" href="theme-dark-pages.css?v=2">
 <script src="theme.js?v=3"></script>
 <link rel="stylesheet" href="maj2026.css?v=3">
 </head><body>
 <div class="topbar"><a href="index.html" class="back-link">← Retour</a><span class="topbar-title">🤖 Assistant IA</span><img src="logo.png" class="topbar-logo" alt="Logo"></div>
 <main class="wrap">
-<div class="hero"><h1>🤖 Assistant IA de gestion</h1><p>Posez vos questions sur la caisse, le bénéfice, le stock, les réparations, les contrats et les créances.</p></div>
+<div class="hero"><h1>Assistant de gestion</h1><p>Préparez un document ici ou interrogez l’IA sur votre activité.</p></div>
+<section id="atelier" aria-label="Rédaction rapide">
+<div class="at-modes" role="group" aria-label="Choisir un outil">
+<button type="button" aria-pressed="true" data-mode="ia">Analyse IA</button>
+<button type="button" aria-pressed="false" data-mode="devis">Devis</button>
+<button type="button" aria-pressed="false" data-mode="lettre">Courrier</button>
+<button type="button" aria-pressed="false" data-mode="relance">Relance</button>
+</div>
+<div id="at-doc" hidden>
+<p class="at-note">Modèles sur cet appareil, sans envoi à l’IA. Copiez ou téléchargez votre brouillon avant de quitter la page.</p>
+<form id="at-form" autocomplete="off">
+<label>Destinataire<input required maxlength="120" id="at-dest" placeholder="Nom, entreprise ou service"></label>
+<div data-fields="devis" hidden>
+<template id="at-item"><div class="at-line">
+<label>Prestation ou article<input required maxlength="120" placeholder="Ex. Impression couleur" data-field="lib"></label>
+<label>Qté<input type="number" min="1" step="1" max="999999" value="1" required inputmode="numeric" data-field="qty"></label>
+<label>Prix unitaire (F)<input type="number" min="0" max="999999999" step="1" required inputmode="numeric" data-field="prix"></label>
+<button type="button" data-remove aria-label="Retirer cette ligne">×</button>
+</div></template>
+<div id="at-lines"></div>
+<div class="at-actions"><button type="button" id="at-add">+ Une ligne</button><output id="at-total" aria-live="polite"></output></div>
+<label>Conditions (facultatif)<input id="at-conditions" maxlength="250" placeholder="Délai, validité, modalités de règlement"></label>
+</div>
+<div data-fields="lettre" hidden>
+<label>Objet<input required maxlength="130" id="at-objet" placeholder="Demande de renseignements"></label>
+<label>Votre demande<textarea required id="at-demande" rows="4" maxlength="1800" placeholder="Je souhaite connaître les pièces à fournir pour…"></textarea></label>
+<label>Pièces jointes (facultatif)<input id="at-pieces" maxlength="200" placeholder="Ex. Copie du reçu"></label>
+</div>
+<div data-fields="relance" hidden>
+<label>Référence<input required id="at-ref" maxlength="90" placeholder="Numéro de facture ou de reçu"></label>
+<label>Solde dû en F CFA<input required id="at-solde" inputmode="numeric" type="number" min="1" step="1" max="999999999999"></label>
+<label>Échéance (facultatif)<input id="at-due" type="date"></label>
+</div>
+<label>Signature<input id="at-sign" required maxlength="100" value="SAMASSA TECHNOLOGIE"></label>
+<div class="at-actions"><button class="at-primary" type="submit">Préparer le texte</button><button id="at-reset" type="button">Effacer</button></div>
+</form>
+<div id="at-result" hidden>
+<label>Texte à relire et modifier<textarea id="at-text" rows="11" spellcheck="true"></textarea></label>
+<div class="at-actions"><button type="button" class="at-primary" id="at-copy">Copier</button><button type="button" id="at-download">Télécharger (.txt)</button><a href="devis.html" id="at-official">Ouvrir le module Devis</a></div>
+</div>
+<p id="at-status" role="status"></p>
+</div>
+</section>
+<section id="at-ia" aria-label="Analyse des chiffres">
+<p id="at-pending" role="status">Vérification du compte administrateur…</p>
 <div class="chips" id="chips"></div>
 <div id="chat" aria-live="polite"></div>
 <div class="bar"><input id="q" maxlength="300" placeholder="Posez votre question…" aria-label="Votre question" autocomplete="off"><button id="go">Envoyer</button></div>
-<div class="note">L'assistant reçoit uniquement des totaux calculés sur votre appareil (aucun nom de client, aucun numéro de téléphone). Ses réponses sont une aide : vérifiez avant toute décision.</div>
+<div class="note">L’IA reçoit votre question, les quatre derniers échanges au maximum et le résumé ci-dessous, dont les noms des articles. N’indiquez pas de données personnelles. Vérifiez les réponses.</div>
 <details><summary>Voir les données envoyées à l'assistant</summary><pre id="donnees"></pre></details>
-</main>
+</section></main>
 <script src="esc.js"></script><script src="auth.js?v=roles1"></script><script src="firebase-config.js?v=sync4"></script><script src="sync.js?v=5"></script><script src="utils.js"></script>
-<script src="rentabilite.js"></script><script src="contrats.js"></script><script src="rapprochement.js"></script><script src="commandes.js"></script><script src="suivi.js"></script><script src="assistant.js?v=2"></script>
+<script src="rentabilite.js"></script><script src="contrats.js"></script><script src="rapprochement.js"></script><script src="commandes.js"></script><script src="suivi.js"></script><script src="assistant.js?v=3"></script>
 <script>if('serviceWorker'in navigator)navigator.serviceWorker.register('service-worker.js');</script>
 <script src="app-moderne.js?v=1" defer></script>
 <script src="maj2026.js?v=3" defer></script>
 </body></html>
+

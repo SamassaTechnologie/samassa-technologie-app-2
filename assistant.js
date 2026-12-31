@@ -44,16 +44,16 @@
   function outils(b, texte) {
     var t = document.createElement('div'); t.className = 'tools';
     var c = document.createElement('button'); c.type = 'button'; c.textContent = '📋 Copier';
-    c.onclick = function () { try { navigator.clipboard.writeText(texte); c.textContent = '✓ Copié'; } catch (e) {} };
+    c.onclick = async function () { try { await navigator.clipboard.writeText(texte); c.textContent = '✓ Copié'; } catch (e) { c.textContent = 'Sélectionnez le texte pour le copier'; } };
     t.appendChild(c); b.appendChild(t);
   }
   async function demander(question) {
-    question = String(question || '').trim().slice(0, 300); if (!question || occupe) return;
+    question = String(question || '').trim().slice(0, 300); if (!question || occupe || !admin()) return;
     occupe = true; document.getElementById('go').disabled = true; document.querySelectorAll('.chip').forEach(function (c) { c.disabled = true; });
     bulle('u', question); var att = bulle('a wait', 'Analyse en cours…');
     try {
       var donnees = collecter(); document.getElementById('donnees').textContent = JSON.stringify(donnees, null, 1);
-      var h = { 'Content-Type': 'application/json' }, t = await jeton(); if (t) h.Authorization = 'Bearer ' + t;
+      var h = { 'Content-Type': 'application/json' }, t = await jeton(); if (!t || !admin()) throw new Error('Reconnectez-vous pour consulter vos chiffres.'); h.Authorization = 'Bearer ' + t;
       var r = await fetch('/api/analyse-ia', { method: 'POST', headers: h, body: JSON.stringify({ donnees: donnees, question: question, historique: historique }), signal: AbortSignal.timeout(28000) });
       var d = await r.json().catch(function () { return {}; });
       if (!r.ok || !d.text) throw new Error(r.status === 401 ? 'Session expirée : reconnectez-vous (Déco. puis connexion).' : (d.error || 'Service IA indisponible'));
@@ -62,15 +62,136 @@
     } catch (e) { att.className = 'b a err'; att.textContent = '⚠️ ' + (e && e.name === 'TimeoutError' ? 'Le service met trop de temps à répondre. Réessayez.' : (e.message || 'Erreur')); }
     occupe = false; document.getElementById('go').disabled = false; document.querySelectorAll('.chip').forEach(function (c) { c.disabled = false; });
   }
-  var SUGG = [['📊 Bilan du mois', 'Fais le bilan complet de ce mois.'], ['📦 Quoi réapprovisionner ?', 'Quels articles dois-je réapprovisionner en priorité et pourquoi ?'], ['💸 Qui me doit de l\'argent ?', 'Résume mes créances, mes contrats impayés et ce que je dois relancer en priorité.'], ['🔧 Réparations en retard', 'Où en sont mes réparations ? Qu\'est-ce qui est en retard ou à encaisser ?'], ['📈 Augmenter mon bénéfice', 'Que puis-je faire concrètement pour augmenter mon bénéfice le mois prochain ?'], ['🔍 Anomalies ?', 'Vois-tu des anomalies dans la caisse, les clôtures ou les paiements Mobile Money ?']];
+  function admin() { return typeof Auth !== 'undefined' && Auth.role === 'administrateur' && !!Auth.user; }
+  var SUGG = [['Priorités du jour', 'Donne trois actions prioritaires à partir des échéances et ruptures. Justifie avec mes chiffres, indique ce qui manque et ne déduis pas de données absentes.'], ['📊 Bilan du mois', 'Fais le bilan complet de ce mois.'], ['📦 Quoi réapprovisionner ?', 'Quels articles dois-je réapprovisionner en priorité et pourquoi ?'], ['💸 Qui me doit de l\'argent ?', 'Résume mes créances, mes contrats impayés et ce que je dois relancer en priorité.'], ['🔧 Réparations en retard', 'Où en sont mes réparations ? Qu\'est-ce qui est en retard ou à encaisser ?'], ['📈 Augmenter mon bénéfice', 'Que puis-je faire concrètement pour augmenter mon bénéfice le mois prochain ?'], ['🔍 Anomalies ?', 'Vois-tu des anomalies dans la caisse, les clôtures ou les paiements Mobile Money ?']];
   window.AssistantIA = { collecter: collecter };
   document.addEventListener('DOMContentLoaded', function () {
     if (!document.getElementById('chips')) return;
-    document.getElementById('chips').innerHTML = SUGG.map(function (s, i) { return '<button type="button" class="chip" data-i="' + i + '">' + H(s[0]) + '</button>'; }).join('');
+    var go = document.getElementById('go'), pending = document.getElementById('at-pending');
+    go.disabled = true;
+    function ouvrirIA() {
+      if (!admin()) return;
+      if (pending) pending.hidden = true;
+      go.disabled = false;
+      document.getElementById('chips').innerHTML = SUGG.map(function (s, i) { return '<button type="button" class="chip" data-i="' + i + '">' + H(s[0]) + '</button>'; }).join('');
     document.getElementById('chips').addEventListener('click', function (e) { var b = e.target.closest('.chip'); if (b) demander(SUGG[+b.dataset.i][1]); });
     document.getElementById('go').onclick = function () { var q = document.getElementById('q'); demander(q.value); q.value = ''; };
     document.getElementById('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') document.getElementById('go').click(); });
     document.getElementById('donnees').textContent = JSON.stringify(collecter(), null, 1);
-    bulle('a', 'Bonjour ! Je peux analyser votre activité à partir de vos chiffres. Choisissez une question ci-dessus ou écrivez la vôtre.');
+    }
+    if (admin()) ouvrirIA();
+    else { var waiting = new MutationObserver(function () { if (admin()) { waiting.disconnect(); ouvrirIA(); } }); waiting.observe(document.documentElement, { attributes:true, attributeFilter:['data-role'] }); }
   });
 })();
+
+/* Modèles de rédaction : contenu gardé en mémoire, hors du contexte IA. */
+document.addEventListener('DOMContentLoaded', function () {
+  const by = id => document.getElementById('at-' + id);
+  if (!by('form')) return;
+  let mode='ia';
+  const mem = new Map(), form=by('form'), result=by('result'), draft=by('text');
+  const value = id => by(id).value.trim();
+  const money = n => n.toLocaleString('fr-FR') + ' F CFA';
+  const localDate = d => d.toLocaleDateString('fr-FR',{year:'numeric',month:'long',day:'numeric',timeZone:'Africa/Bamako'});
+  const status = text => { by('status').textContent = text; };
+  function rows() { return Array.from(by('lines').children); }
+  function recalc() {
+    const parts=[];
+    let total=0;
+    for (const row of rows()) {
+      const [lib,qty,prix]=row.querySelectorAll('input');
+      if (!qty.validity.valid || !prix.validity.valid || !lib.value.trim()) return null;
+      const sum=qty.valueAsNumber*prix.valueAsNumber;
+      total+=sum;
+      if (!Number.isSafeInteger(total)) return null;
+      parts.push(lib.value.trim()+' : '+qty.value+' × '+money(prix.valueAsNumber)+' = '+money(sum));
+    }
+    return {parts,total};
+  }
+  function update() {
+    const entries=rows(), breakdown=recalc();
+    by('add').disabled=entries.length>=25;
+    entries.forEach(el=>{el.querySelector('button').disabled=entries.length<2;});
+    by('total').textContent=breakdown ? 'Total : '+money(breakdown.total) : 'Total à compléter';
+  }
+  function add() {
+    if (rows().length>=25) return;
+    by('lines').appendChild(by('item').content.cloneNode(true));
+    update();
+  }
+  add();
+  function remember() {
+    if (mode==='ia') return;
+    mem.set(mode,{text:draft.value,visible:!result.hidden,dest:value('dest'),sign:value('sign'),status:by('status').textContent});
+  }
+  function switchTo(name) {
+    remember(); mode=name;
+    document.querySelectorAll('#atelier [data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
+    by('doc').hidden=mode==='ia'; by('ia').hidden=mode!=='ia';
+    if (mode==='ia') return;
+    form.querySelectorAll('[data-fields]').forEach(el=>{
+      el.hidden=el.dataset.fields!==mode;
+      el.querySelectorAll('input,textarea').forEach(input=>input.disabled=el.hidden);
+    });
+    const old=mem.get(mode);
+    by('dest').value=old ? old.dest : '';
+    by('sign').value=old ? old.sign : by('sign').defaultValue;
+    by('official').hidden=mode!=='devis';
+    draft.value=old ? old.text : ''; result.hidden=!old || !old.visible;
+    status(old ? old.status : '');
+    if (mode==='devis') update();
+  }
+  document.querySelectorAll('#atelier [data-mode]').forEach(btn=>btn.onclick=()=>switchTo(btn.dataset.mode));
+  function changed(){
+    if(mode==='devis') update();
+    if(!result.hidden) status('Les champs ont changé. Préparez à nouveau le texte pour mettre le brouillon à jour.');
+  }
+  by('add').onclick=()=>{add();changed();by('lines').lastElementChild.querySelector('input').focus();};
+  by('lines').onclick=e=>{
+    if(e.target.matches('[data-remove]') && rows().length>1){e.target.closest('.at-line').remove();changed();}
+  };
+  form.addEventListener('input',e=>{e.target.setCustomValidity('');changed();});
+  by('reset').onclick=()=>{
+    if(!confirm('Effacer les champs et le brouillon de ce modèle ?')) return;
+    form.querySelectorAll('input:not(:disabled),textarea:not(:disabled)').forEach(el=>{el.value=el.defaultValue;el.setCustomValidity('');});
+    if(mode==='devis'){by('lines').replaceChildren();add();}
+    draft.value='';result.hidden=true;status('Brouillon effacé.');
+  };
+  let generated={};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(mode==='ia')return;
+    for(const el of form.querySelectorAll('[required]:not(:disabled)')){
+      if(!el.value.trim()){el.setCustomValidity('Renseignez ce champ.');el.reportValidity();return;}
+    }
+    const sign=value('sign'),dest=value('dest'),date=localDate(new Date());
+    let txt;
+    if(mode==='devis'){
+      const data=recalc();
+      if(!data){status('Vérifiez les désignations, les quantités et les montants.');return;}
+      txt=['PROPOSITION DE DEVIS • '+date,'Pour : '+dest,'',...data.parts,'','Total : '+money(data.total),value('conditions'),'','Ce projet de devis reste à valider.',sign].join('\n');
+    }else if(mode==='lettre'){
+      txt=[date,'À l’attention de '+dest,'','Objet : '+value('objet'),'','Madame, Monsieur,','',value('demande'),'','Je vous remercie de l’attention portée à ma demande et vous prie d’agréer, Madame, Monsieur, mes salutations distinguées.','',sign].join('\n');
+      if(value('pieces'))txt+='\n\nPièces jointes : '+value('pieces');
+    }else{
+      const due=value('due');
+      txt=['Bonjour '+dest+',','','Sauf erreur de notre part, le solde de '+money(Number(value('solde')))+' reste à régler pour la référence '+value('ref')+'.'+(due?' L’échéance est fixée au '+localDate(new Date(due+'T12:00:00Z'))+'.':''),'Pourriez-vous nous préciser la date prévue de règlement ? Si vous avez déjà effectué le paiement, merci de ne pas tenir compte de ce message.','','Cordialement,',sign].join('\n');
+    }
+    if(!result.hidden && draft.value!==generated[mode] && !confirm('Remplacer le texte que vous avez modifié ?'))return;
+    generated[mode]=txt; draft.value=txt;result.hidden=false;
+    status('Brouillon prêt. Vérifiez les informations avant utilisation.');
+    draft.focus();draft.setSelectionRange(0,0);
+  };
+  by('copy').onclick=async()=>{
+    if(!draft.value.trim())return status('Le brouillon est vide.');
+    try{await navigator.clipboard.writeText(draft.value);status('Texte copié.');}
+    catch(e){draft.select();status('Sélectionnez Copier dans le menu de votre appareil.');}
+  };
+  by('download').onclick=()=>{
+    if(!draft.value.trim())return status('Le brouillon est vide.');
+    const url=URL.createObjectURL(new Blob([draft.value],{type:'text/plain;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download=mode+'-'+new Date().toISOString().slice(0,10)+'.txt';
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  };
+});
+

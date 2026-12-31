@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover">
 <title>SAMASSA TECHNOLOGIE — Suite Pro</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0D1B2A">
@@ -430,6 +430,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
 <link rel="stylesheet" href="theme-dark.css?v=2">
 <script src="theme.js?v=3"></script>
 <link rel="stylesheet" href="maj2026.css?v=3">
+<link rel="stylesheet" href="accueil.css?v=1">
 </head>
 <body>
 <div class="app-splash" id="app-splash" aria-label="SAMASSA TECHNOLOGIE">
@@ -452,8 +453,8 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
   <div class="sb-user">
     <div class="sb-avatar">ST</div>
     <div class="sb-user-info">
-      <div class="sb-user-name">Boussé SAMASSA</div>
-      <div class="sb-user-role">Administrateur</div>
+      <div class="sb-user-name">SAMASSA TECH.</div>
+      <div class="sb-user-role">Mon espace</div>
     </div>
   </div>
 
@@ -634,9 +635,10 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
 <!-- ═══════════════ TOPBAR ═══════════════ -->
 <div class="topbar">
   <div class="tb-title" id="tb-title">Tableau de bord</div>
-  <div class="tb-search">
-    <span>🔍</span>
-    <input type="text" id="search-input" placeholder="Rechercher un client, reçu..." oninput="searchDocs()">
+  <div class="tb-search" role="search">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" fill="none"><path d="M19 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 5 6"/></svg>
+    <input type="search" id="search-input" placeholder="Rechercher…" aria-label="Rechercher un outil, un client ou un document" aria-controls="search-results" aria-expanded="false" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <kbd>Ctrl K</kbd>
   </div>
   <div class="tb-actions">
     <div class="tb-icon-btn" onclick="requestNotif()" title="Notifications">
@@ -645,8 +647,8 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
     <div class="tb-profile">
       <div class="tb-avatar">ST</div>
       <div>
-        <div class="tb-pname">Boussé S.</div>
-        <div class="tb-prole">Administrateur</div>
+        <div class="tb-pname">SAMASSA</div>
+        <div class="tb-prole">Mon espace</div>
       </div>
     </div>
   </div>
@@ -661,18 +663,20 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
   <!-- Welcome banner -->
   <div class="welcome-banner">
     <div class="wb-text">
-      <div class="wb-greeting" id="wb-greeting">Bonjour, Boussé ! 👋</div>
-      <div class="wb-sub">Voici le résumé de votre activité aujourd'hui</div>
+      <div class="wb-greeting" id="wb-greeting">Tableau de bord</div>
+      <div class="wb-sub"><span id="wb-date">Aujourd’hui</span></div>
     </div>
-    <div class="wb-right">
-      <div class="wb-date">
-        <span>Aujourd'hui</span>
-        <strong id="wb-date">—</strong>
-      </div>
-      <div class="wb-status"><span class="wb-status-dot"></span><span>Activité opérationnelle</span></div>
+    <div class="wb-right"><div class="wb-status" style="cursor:default"><span id="st-sync" role="status">Connexion…</span></div>
     </div>
   </div>
 
+  <nav class="st-quick" aria-label="Actions rapides">
+  <a hidden href="recu.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" fill="none"><path d="M5 3h14v18l-4-2-3 2-3-2-4 2V3Zm4 5h6m-6 4h4"/></svg>Nouveau reçu</a>
+  <a hidden href="facture.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" fill="none"><path d="M5 3h10l4 4v14H5zm9 0v5h5m-7 3v6m-3-3h6"/></svg>Facture</a>
+  <a hidden href="devis.html"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" fill="none"><path d="M19 12v9H4V5h8m-3 9 10-11 3 3L11 17l-3 1z"/></svg>Devis</a>
+  <button type="button" id="st-jump"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" fill="none"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg>Tous les outils</button>
+</nav>
+<div id="finance-pilotage"></div>
   <!-- KPIs -->
   <div class="kpi-grid">
     <div class="kpi">
@@ -754,7 +758,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
     <div class="qa-grid" id="qa-recents-grid" style="margin-bottom:6px"></div>
   </div>
 
-  <div class="dashboard-section-label">🗂️ Toutes les fonctions, par catégorie</div>
+  <div class="dashboard-section-label" id="st-tools">Tous les outils</div>
   <div class="cat-find"><span>🔎</span><input id="cat-q" type="search" placeholder="Trouver une fonction : reçu, stock, photo, facture…" autocomplete="off" aria-label="Trouver une fonction"><button type="button" id="cat-x" aria-label="Effacer">✕</button></div>
   <section class="cat" data-cat="pilotage" style="--cc:#0877B9">
     <button type="button" class="cat-h" aria-expanded="true"><span class="cat-i">📊</span><span class="cat-t">Pilotage</span><span class="cat-n">5</span><span class="cat-c" aria-hidden="true">▾</span></button>
@@ -1083,6 +1087,7 @@ const TAB_TITLES = {dashboard:'Tableau de bord',mouvements:'Mouvements de caisse
 
 /* ══ NAVIGATION ══ */
 function showTab(id) {
+  if(['mouvements','retraits'].includes(id) && !['administrateur','caissier'].includes(Auth.role)) return;
   TABS.forEach(t => {
     $('tab-'+t)?.classList.remove('active');
     $('sb-'+t)?.classList.remove('active');
@@ -1104,7 +1109,7 @@ function showTab(id) {
 function setWelcome() {
   const h = new Date().getHours();
   const g = h<12?'Bonjour':'Bonsoir';
-  if($('wb-greeting')) $('wb-greeting').textContent = g+', Boussé ! 👋';
+  if($('wb-greeting')) $('wb-greeting').textContent = 'Tableau de bord';
   if($('wb-date')) $('wb-date').textContent = new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
 }
 
@@ -1474,7 +1479,7 @@ function renderHistory(){
   const typeFilter=$('h-type')?.value||'',search=($('h-search')?.value||'').toLowerCase();
   const types=[{key:'samassa_factures',cls:'di-f',icon:'📄',label:'Facture',url:'facture.html'},{key:'samassa_factures_mat',cls:'di-f',icon:'🖥️',label:'Facture Matériel',url:'facture_materiel.html'},{key:'samassa_recus',cls:'di-r',icon:'🧾',label:'Reçu NINA',url:'recu.html'},{key:'samassa_recus_vente',cls:'di-r',icon:'🧾',label:'Reçu Vente',url:'recu_vente.html'},{key:'samassa_bons_reparation',cls:'di-i',icon:'🔧',label:'Bon Réparation',url:'bon_reparation.html'},{key:'samassa_devis',cls:'di-d',icon:'📋',label:'Devis',url:'devis.html'},{key:'samassa_interventions',cls:'di-i',icon:'🔧',label:'Intervention',url:'intervention.html'},{key:'samassa_recus_cyber',cls:'di-r',icon:'🖥️',label:'Reçu Cyber',url:'recu_cyber.html'},{key:'samassa_recus_photo',cls:'di-r',icon:'🪪',label:'Reçu Photos ID',url:'recu_photo.html'},{key:'samassa_factures_cyber',cls:'di-f',icon:'🖥️',label:'Facture Cyber',url:'facture_cyber.html'},{key:'samassa_docs_admin',cls:'di-d',icon:'📝',label:'Doc. Admin',url:'redacteur-ia-mali/index.html'},{key:'samassa_clients',cls:'di-f',icon:'👥',label:'Client',url:'clients.html'}];
   let all=[];
-  (typeFilter?types.filter(t=>(window.HIST_GROUPES&&window.HIST_GROUPES[typeFilter])?window.HIST_GROUPES[typeFilter].includes(t.key):t.key===typeFilter):types).forEach(t=>getData(t.key).forEach(d=>all.push({...d,_t:t})));
+  (typeFilter?types.filter(t=>(window.HIST_GROUPES&&window.HIST_GROUPES[typeFilter])?window.HIST_GROUPES[typeFilter].includes(t.key):t.key===typeFilter):types).filter(t=>Auth.role && Auth.canPage(t.url)).forEach(t=>getData(t.key).forEach(d=>all.push({...d,_t:t})));
   if(search)all=all.filter(d=>(d.client||'').toLowerCase().includes(search)||(d.number||'').toLowerCase().includes(search));
   all.sort((a,b)=>new Date(b.timestamp||0)-new Date(a.timestamp||0));
   const c=$('history-list');if(!c)return;
@@ -1488,22 +1493,9 @@ function renderHistory(){
   }).join('');
 }
 function showDocDetail(idx){const d=window._histAll[idx];if(!d)return;const pmI={Wave:'🌊','Orange Money':'🟠','Moov Money':'🔵',Espèces:'💵'};const svc=(d.services||[]).map(s=>`<tr><td style="padding:7px 12px;border-bottom:1px solid #F0F5FA;font-size:13px">${s.desc}</td><td style="padding:7px;text-align:center;border-bottom:1px solid #F0F5FA;font-size:13px">${s.qty}</td><td style="padding:7px 12px;text-align:right;border-bottom:1px solid #F0F5FA;font-size:13px;font-weight:600">${fmtNum(s.price)} F</td></tr>`).join('')||`<tr><td colspan="3" style="padding:12px;text-align:center;color:#8099B0">—</td></tr>`;const m=document.createElement('div');m.id='hist-modal';m.style.cssText='position:fixed;inset:0;background:rgba(13,27,42,.65);z-index:9001;display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(3px)';m.innerHTML=`<div class="modal-sh"><div class="m-head"><div class="m-title">${d._t.icon} ${d._t.label} N° ${d.number||'—'}</div><button class="m-close" onclick="document.getElementById('hist-modal').remove()">✕</button></div><div class="m-body"><div style="background:#F0F5FA;border-radius:10px;padding:13px;margin-bottom:13px"><div style="font-size:10px;font-weight:700;text-transform:uppercase;color:#8099B0;margin-bottom:7px">Client</div><div style="font-size:15px;font-weight:800;color:#1A2D44">${d.client||'—'}</div>${d.phone?`<div style="font-size:13px;color:#0088CC;margin-top:3px">📞 ${d.phone}</div>`:''} ${d.nina?`<div style="font-size:12px;color:#4A6080;margin-top:2px">NINA : ${d.nina}</div>`:''}<div style="font-size:12px;color:#4A6080;margin-top:3px">📅 ${d.date||'—'}</div></div><table style="width:100%;border-collapse:collapse;margin-bottom:13px;border-radius:8px;overflow:hidden"><thead><tr style="background:#0D1B2A"><th style="padding:8px 12px;color:white;font-size:11px;text-align:left">Service</th><th style="padding:8px;color:white;font-size:11px;text-align:center">Qté</th><th style="padding:8px 12px;color:white;font-size:11px;text-align:right">Montant</th></tr></thead><tbody>${svc}</tbody></table><div style="background:#0D1B2A;border-radius:10px;padding:11px 15px;display:flex;justify-content:space-between;align-items:center;margin-bottom:11px"><span style="color:#93B8D4;font-size:13px;font-weight:700">TOTAL</span><span style="color:white;font-size:17px;font-weight:800">${fmtNum(d.total||0)} FCFA</span></div>${d.mode?`<div style="display:flex;align-items:center;gap:10px;padding:10px 14px;background:#F0FDF4;border:1.5px solid #DCFCE7;border-radius:10px"><span style="font-size:20px">${pmI[d.mode]||'💵'}</span><div><div style="font-size:13px;font-weight:700">${d.mode}</div><div style="font-size:11px;color:#4A6080">Paiement confirmé ✅</div></div></div>`:''}</div></div>`;document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m)m.remove();});}
-function clearHistory(){if(!confirm('Effacer tout l\'historique ?'))return;['samassa_factures','samassa_factures_mat','samassa_recus','samassa_recus_photo','samassa_recus_vente','samassa_bons_reparation','samassa_devis','samassa_interventions','samassa_recus_cyber','samassa_factures_cyber','samassa_docs_admin'].forEach(k=>localStorage.removeItem(k));renderHistory();loadStats();toast('Historique effacé.','info');}
+function clearHistory(){if(Auth.role!=='administrateur')return;if(!confirm('Effacer tout l\'historique ?'))return;['samassa_factures','samassa_factures_mat','samassa_recus','samassa_recus_photo','samassa_recus_vente','samassa_bons_reparation','samassa_devis','samassa_interventions','samassa_recus_cyber','samassa_factures_cyber','samassa_docs_admin'].forEach(k=>localStorage.removeItem(k));renderHistory();loadStats();toast('Historique effacé.','info');}
 
-/* ══ SEARCH ══ */
-function searchDocs(){
-  const q=($('search-input')?.value||'').toLowerCase().trim();
-  const sr=$('search-results');
-  if(!q){sr.style.display='none';return;}
-  const types=[{k:'samassa_recus',i:'🧾',l:'Reçu'},{k:'samassa_recus_vente',i:'🧾',l:'Reçu Vente'},{k:'samassa_factures',i:'📄',l:'Facture'},{k:'samassa_recus_cyber',i:'🖥️',l:'Reçu Cyber'},{k:'samassa_factures_cyber',i:'🖥️',l:'Facture Cyber'},{k:'samassa_bons_reparation',i:'🔧',l:'Bon Réparation'},{k:'samassa_interventions',i:'🔧',l:'Intervention'},{k:'samassa_devis',i:'📋',l:'Devis'},{k:'samassa_docs_admin',i:'📝',l:'Doc. Admin'}];
-  let all=[];types.forEach(t=>getData(t.k).forEach(d=>all.push({...d,_t:t})));
-  const results=all.filter(d=>(d.client||'').toLowerCase().includes(q)||(d.number||'').toLowerCase().includes(q)||(d.phone||'').toLowerCase().includes(q)).slice(0,8);
-  if(!results.length){sr.style.display='none';return;}
-  $('search-results-content').innerHTML=results.map(d=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid #F0F5FA;cursor:pointer;transition:background .15s" onmouseover="this.style.background='#F8FBFD'" onmouseout="this.style.background='white'"><span style="font-size:17px">${d._t.i}</span><div style="flex:1;min-width:0"><div style="font-weight:700;font-size:13px;color:var(--text)">${d._t.l} N° ${d.number||'—'}</div><div style="font-size:12px;color:var(--text2)">${d.client||'—'} ${d.phone?'· '+d.phone:''}</div></div><div style="text-align:right;flex-shrink:0"><div style="font-size:12px;font-weight:700;color:var(--text)">${d.total?fmtNum(d.total)+' F':'—'}</div></div></div>`).join('');
-  sr.style.display='block';
-}
-document.addEventListener('click',e=>{if(!e.target.closest('#search-results')&&!e.target.closest('#search-input'))$('search-results').style.display='none';});
-
+/* Recherche : accueil.js */
 /* ══ TOAST ══ */
 function toast(msg,type='success'){const t=document.createElement('div');t.className='toast '+type;t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.style.opacity='0',2700);setTimeout(()=>t.remove(),3100);}
 
@@ -1513,7 +1505,7 @@ function getDueRdv(){const recus=getData('samassa_recus'),retrieved=new Set(getD
 function checkRdvNotifs(){const due=getDueRdv();if($('notif-dot'))$('notif-dot').style.display=due.length?'block':'none';if($('cmd-due-rdv'))$('cmd-due-rdv').textContent=due.length;if(!due.length||!('Notification' in window)||Notification.permission!=='granted')return;const sent=JSON.parse(localStorage.getItem('samassa_rdv_notified')||'{}');const fresh=due.filter(r=>!sent[r.number]||Date.now()-sent[r.number]>6*60*60*1000);if(fresh.length){fresh.forEach(r=>sent[r.number]=Date.now());localStorage.setItem('samassa_rdv_notified',JSON.stringify(sent));new Notification('SAMASSA TECHNOLOGIE — Rendez-vous arrivé',{body:`🔔 ${fresh.length===1?fresh[0].client:fresh.length+' clients'} peut/peuvent récupérer ${fresh.length===1?'sa carte ou son document':'leur carte ou document'}.`,icon:'icon-512x512.png'});toast(`🔔 ${fresh.length} rendez-vous arrivé(s).`,'warning');}}
 
 /* ══ LOGOUT ══ */
-function logout(){if(confirm('Vous déconnecter ?')){localStorage.removeItem('_samassa_session');window.location.replace('login.html');}}
+function logout(){if(confirm('Vous déconnecter ?')) Auth.logout();}
 
 /* ══ PWA ══ */
 let dp=null;
@@ -1539,6 +1531,9 @@ document.addEventListener('samassa:sync',()=>{
   if($('tab-retraits')?.classList.contains('active'))renderRetraits();
 });
 </script>
+<script src="accueil.js?v=1" defer></script>
+<script src="finance-pilotage.js?v=1" defer></script>
+<script src="coffre.js?v=2" defer></script>
 <script src="dashboard-plus.js?v=1"></script>
 <script src="dash-categories.js?v=1"></script>
 <script src="sections-tabs.js?v=1"></script>

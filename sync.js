@@ -43,7 +43,67 @@ const SYNC_KEYS = [
 ];
 const LEGACY_MOVEMENTS_KEY = '_samassa_mouvements';
 
+const SYNC_ROLES = {
+  "caissier": [
+    "samassa_recus",
+    "samassa_recus_vente",
+    "samassa_factures",
+    "samassa_factures_cyber",
+    "samassa_mouvements",
+    "samassa_clotures",
+    "samassa_audit_log",
+    "samassa_clients",
+    "samassa_retraits",
+    "samassa_creances",
+    "samassa_devis"
+  ],
+  "technicien": [
+    "samassa_interventions",
+    "samassa_bons_reparation",
+    "samassa_devis",
+    "samassa_stock",
+    "samassa_stock_v2",
+    "samassa_stock_mouvements",
+    "samassa_clients",
+    "samassa_audit_log"
+  ],
+  "responsable_stock": [
+    "samassa_stock",
+    "samassa_stock_v2",
+    "samassa_stock_mouvements",
+    "samassa_factures_mat",
+    "samassa_factures",
+    "samassa_fournisseurs",
+    "samassa_clients",
+    "samassa_audit_log"
+  ]
+};
 const SyncEngine = {
+  _errors: new Map(),
+  _keys() {
+    if (typeof Auth==='undefined' || !Auth.role) return [];
+    return Auth.role==='administrateur' ? SYNC_KEYS : (SYNC_ROLES[Auth.role] || []);
+  },
+  async _batch(keys, task) {
+    let i=0;
+    const results=[];
+    const work=async()=>{
+      while(i<keys.length){
+        const n=i++;
+        try{results[n]={status:'fulfilled',value:await task(keys[n])};}
+        catch(error){results[n]={status:'rejected'};this._errors.set(keys[n],'Réessayer plus tard');}
+      }
+    };
+    await Promise.all(Array.from({length:Math.min(keys.length,5)},work));
+    return results;
+  },
+  _explain() {
+    const labels={samassa_clients:'Clients',samassa_stock_v2:'Stock',samassa_mouvements:'Mouvements'};
+    const pending=[...new Set([...this._queue,...this._errors.keys()])];
+    const summary=pending.map(k=>(labels[k]||k.replace(/^_?samassa_/,'').replaceAll('_',' '))+' : '+(this._errors.get(k)||'en attente'));
+    if(!summary.length)return;
+    alert('Synchronisation à vérifier\n\n'+summary.join('\n')+'\n\nGardez les données des deux appareils. Ne supprimez aucune copie. En cas de conflit, comparez les fiches avant toute correction.');
+  },
   db:      null,
   ready:   false,
   online:  navigator.onLine,
@@ -69,14 +129,19 @@ const SyncEngine = {
     }
 
     try {
+      if (typeof Auth==='undefined' || (Auth.accessReady && !await Auth.accessReady)) return;
+      if (!Auth.role) {this._status('error');return;}
       await this._loadSDK();
       this._status('syncing');
 
-      /* Merge initial : récupérer les données distantes SANS écraser le local */
-      await this._mergeAll();
-
-      /* Envoyer toutes les données locales vers Firebase */
-      await this._pushAll();
+      // Une seule lecture par collection au démarrage, pas de réécriture à blanc.
+      const initial = await this._batch(this._keys(), async key=>{
+        if(localStorage.getItem(key)===null) return this._mergeKey(key);
+        const before=localStorage.getItem(key);
+        await this._push(key,0,true);
+        return localStorage.getItem(key)!==before;
+      });
+      if(initial.some(x=>x.value===true))document.dispatchEvent(new CustomEvent('samassa:sync',{detail:{merged:true}}));
 
       this._status('synced');
       this.ready = true;
@@ -200,6 +265,7 @@ const SyncEngine = {
   },
 
   async _push(key, attempt = 0, initial = false, previous = undefined) {
+    if(typeof Auth!=='undefined' && Auth.role && !this._keys().includes(key))return;
     if (!this.db || !this.online) {
       if (!this._queue.includes(key)) this._queue.push(key);
       return;
@@ -236,9 +302,11 @@ const SyncEngine = {
         throw new Error('Modifications locales en cours');
       }
       if (data !== raw && this._origSet) this._origSet(key, data);
+      this._errors.delete(key);
       this._queue = this._queue.filter(k => k !== key);
     } catch (e) {
       if (e.conflict && attempt < 2) return this._push(key, attempt + 1, initial, previous);
+      this._errors.set(key, /Versions différentes|concurrente/.test(e.message)?'conflit de versions':/Format|double|JSON/.test(e.message)?'format à vérifier':'envoi interrompu');
       console.warn('[Sync] push suspendu:', key, e.message);
       if (!this._queue.includes(key)) this._queue.push(key);
     }
@@ -246,7 +314,7 @@ const SyncEngine = {
 
   async _pushAll() {
     if (!this.online) return;
-    await Promise.allSettled(SYNC_KEYS.map(k => this._push(k, 0, true)));
+    await this._batch(this._keys(),k=>this._push(k,0,true));
   },
 
   /* ══════════════════════════════════════════
@@ -255,7 +323,7 @@ const SyncEngine = {
   async _flush() {
     if (!this.online || !this._queue.length) return;
     this._status('syncing');
-    const todo = [...this._queue];
+    const todo = this._queue.filter(k=>this._keys().includes(k));
     this._queue = [];
     await Promise.allSettled(todo.map(k => this._push(k, 0, true)));
     this._status('synced');
@@ -276,6 +344,7 @@ const SyncEngine = {
     if (!this.db) return false;
     try {
       const remote = await this._restGet(key);
+      if (!this._queue.includes(key)) this._errors.delete(key);
       if (!remote || typeof remote !== 'object' || !('data' in remote)) return false;
 
       const remoteList = this._strictList(remote.data);
@@ -307,6 +376,7 @@ const SyncEngine = {
       return true;
 
     } catch (e) {
+      if(!this._queue.includes(key))this._errors.set(key,'lecture interrompue');
       console.warn('[Sync] merge échoué:', key, e.message);
       return false;
     }
@@ -314,9 +384,12 @@ const SyncEngine = {
 
   async _mergeAll() {
     if (!this.db) return;
-    const results = await Promise.allSettled(
-      SYNC_KEYS.map(k => this._mergeKey(k))
-    );
+    if(this._polling)return;
+    this._polling=true;
+    let results;
+    try {results=await this._batch(this._keys(),k=>this._mergeKey(k));}
+    finally{this._polling=false;}
+    this._status(this.online?'synced':'offline');
     const anyNew = results.some(r => r.value === true);
     if (anyNew) {
       document.dispatchEvent(
@@ -334,7 +407,7 @@ const SyncEngine = {
     /* REST n’a pas d’écoute WebSocket : polling léger multi-appareils. */
     this._pollTimer = setInterval(() => {
       if (!document.hidden && this.online) this._mergeAll();
-    }, 15000);
+    }, 30000);
   },
 
   /* ══════════════════════════════════════════
@@ -424,7 +497,7 @@ const SyncEngine = {
      UI — Badge de synchronisation
   ══════════════════════════════════════════ */
   _status(state) {
-    if (state === 'synced' && this._queue.length) state = 'error';
+    if (state === 'synced' && (this._queue.length || this._errors.size)) state = 'error';
     const MAP = {
       'init'          : ['☁',  'Connexion...',  '#D97706'],
       'syncing'       : ['🔄', 'Sync...',        '#D97706'],
@@ -436,8 +509,18 @@ const SyncEngine = {
     const [icon, label, dot] = MAP[state] || MAP['offline'];
     const txt = icon + ' ' + label;
 
-    document.querySelectorAll('.sync-pill, #cloud-status').forEach(el => {
+    document.querySelectorAll('.sync-pill, #cloud-status, #st-sync').forEach(el => {
       el.textContent = txt;
+      if ((el.id==='cloud-status'||el.id==='st-sync') && !el.dataset.syncDetails) {
+        el.dataset.syncDetails='1';
+        el.addEventListener('click',()=>this._explain());
+        el.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();this._explain();}});
+      }
+      if(el.id==='cloud-status'||el.id==='st-sync'){
+        el.title=state==='error'?'Afficher les rubriques à vérifier':label;
+        el.tabIndex=state==='error'?0:-1;
+        el.setAttribute('role',state==='error'?'button':'status');
+      }
       el.className   = el.className
         .replace(/sync-(ok|ing|off|err|warn)/g, '').trim()
         + ' sync-pill '

@@ -2,11 +2,11 @@
    SAMASSA TECHNOLOGIE — Service Worker PWA v4.6
    Tous les modules en cache (hors-ligne complet)
 ============================================================ */
-const CACHE_NAME  = 'samassa-pro-v9.5';
-const CACHE_PAGES = 'samassa-pages-v7.5';
+const CACHE_NAME  = 'samassa-pro-v10.1';
+const CACHE_PAGES = 'samassa-pages-v8.1';
 
 const STATIC_ASSETS = [
-  'index.html','iloveapi.html','scanner.html','analytics.html','login.html',
+  'index.html','accueil.css','accueil.js','finance-pilotage.js','coffre.js','iloveapi.html','scanner.html','analytics.html','login.html',
   'facture.html','facture.js',
   'facture_materiel.html','facture_materiel.js',
   'facture_cyber.html','facture_cyber.js','cyber-docs.html',
@@ -22,7 +22,7 @@ const STATIC_ASSETS = [
   'style.css','mobile.css','dashboard-plus.js','auto-backup.js',
   'auth.js?v=firebase1','utils.js','export-pro.js','sync.js','analytics.js','analytics-dashboard.js',
   'firebase-config.js','ai-firebase.js','cloud-integration.js',
-  'scanner.js','scanner-intelligent.js','ticket80.js','recu_photo.html','recu_photo.js','theme.js','maj2026.css','maj2026.js','impression-mobile.js','html2canvas.min.js','relances.html','relances.js','marketing.html','marketing.js','abonnements.html','abonnements.js','catalogue.html','catalogue.js','prospects.html','prospects.js','parc.html','parc.js','projets.html','projets.js','employes.html','employes.js','inventaire.html','inventaire.js','zxing.min.js','compta.html','compta.js','rappels-jour.js','catalogue-gestion.html','catalogue-gestion.js','theme-dark.css','theme-dark-pages.css','sections-tabs.js','app-moderne.js','dash-categories.js','photo-identite.html','photo-identite.js','photo-formats.js','pdf-local.js','esc.js','print-doc.js','paiement-facture.js','doc-qr.js','verifier.html','piece-id.js','recu-note.js','scanner-intelligent.js','jsqr.js','qrcode.min.js',
+  'scanner.js','ticket80.js','recu_photo.html','recu_photo.js','theme.js','maj2026.css','maj2026.js','impression-mobile.js','html2canvas.min.js','relances.html','relances.js','marketing.html','marketing.js','abonnements.html','abonnements.js','catalogue.html','catalogue.js','prospects.html','prospects.js','parc.html','parc.js','projets.html','projets.js','employes.html','employes.js','inventaire.html','inventaire.js','zxing.min.js','compta.html','compta.js','rappels-jour.js','catalogue-gestion.html','catalogue-gestion.js','theme-dark.css','theme-dark-pages.css','sections-tabs.js','app-moderne.js','dash-categories.js','photo-identite.html','photo-identite.js','photo-formats.js','pdf-local.js','esc.js','print-doc.js','paiement-facture.js','doc-qr.js','verifier.html','piece-id.js','recu-note.js','scanner-intelligent.js','jsqr.js','qrcode.min.js',
   'capacitor-plugins.js',
   'manifest.json',
   'logo.png','icon-192x192.png','icon-512x512.png',
@@ -30,42 +30,54 @@ const STATIC_ASSETS = [
   'signature.png','cachet.png','cachet-signature-blue.png','watermark.png'
 ];
 
+
+// Seuls les fichiers statiques de l'application vont dans le cache.
+// Jamais de réponses API ni de liens de catalogue personnels.
+const files = new Map(STATIC_ASSETS.map(name=>[new URL(name,self.registration.scope).pathname,name]));
+const essential = ['index.html','auth.js?v=firebase1','login.html','sync.js','accueil.js','accueil.css','maj2026.css','finance-pilotage.js','coffre.js'];
 self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then(cache => cache.addAll(STATIC_ASSETS))
-      .then(() => self.skipWaiting())
-  );
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    const fresh=name=>new Request(new URL(name,self.registration.scope),{cache:'reload'});
+    await cache.addAll(essential.map(fresh));
+    const rest=STATIC_ASSETS.filter(name=>!essential.includes(name));
+    let next=0;
+    await Promise.all(Array.from({length:6},async()=>{
+      while(next<rest.length){
+        const name=rest[next++];
+        try { await cache.add(fresh(name)); } catch { /* Facultatif : à charger à la visite. */ }
+      }
+    }));
+    await self.skipWaiting();
+  })());
 });
-
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== CACHE_PAGES).map(k => caches.delete(k)))
-    ).then(() => self.clients.claim())
-  );
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    const names=await caches.keys();
+    await Promise.all(names.filter(n=>/^samassa-(pro|pages)-v/.test(n)&&n!==CACHE_NAME&&n!==CACHE_PAGES).map(n=>caches.delete(n)));
+    await self.clients.claim();
+  })());
 });
-
-self.addEventListener('fetch', event => {
-  const { request } = event;
-  const url = new URL(request.url);
-  if (request.method !== 'GET' || !url.origin.includes(self.location.origin)) return;
-  const isAsset = /\.(css|js|png|jpg|jpeg|gif|ico|svg|woff2?)$/i.test(url.pathname);
-  if (isAsset) {
-    event.respondWith(
-      caches.match(request).then(cached => cached || fetch(request).then(response => {
-        caches.open(CACHE_NAME).then(cache => cache.put(request, response.clone()));
-        return response;
-      }))
-    );
-    return;
-  }
-  event.respondWith(
-    fetch(request)
-      .then(response => {
-        caches.open(CACHE_PAGES).then(cache => cache.put(request, response.clone()));
-        return response;
-      })
-      .catch(() => caches.match(request).then(cached => cached || caches.match('index.html')))
-  );
+self.addEventListener('fetch', event=>{
+  const req=event.request,url=new URL(req.url);
+  if(req.method!=='GET'||url.origin!==self.location.origin||req.headers.has('authorization')||req.headers.has('range'))return;
+  const name=files.get(url.pathname)||(url.pathname==='/'?'index.html':null);
+  if(!name)return;
+  const page=name.endsWith('.html');
+  if(!page && [...url.searchParams.keys()].some(k=>k!=='v'))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    const cached=await cache.match(name);
+    if(!page && cached)return cached;
+    try {
+      const response=await fetch(req);
+      if(response.ok && !response.redirected && !/no-store|private/i.test(response.headers.get('Cache-Control')||'') && (!page||!url.search)){
+        try {await cache.put(name,response.clone());}catch{}
+      }
+      return response;
+    }catch(e){
+      if(cached)return cached;
+      throw e;
+    }
+  })());
 });
