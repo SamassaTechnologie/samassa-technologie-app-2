@@ -543,3 +543,25 @@ test('sync : au démarrage, deux versions de la même fiche restent intactes',as
   assert.equal(writes,0);assert.equal(JSON.parse(mem.get('samassa_clients'))[0].v,1);
   assert.ok(engine._queue.includes('samassa_clients'));
 });
+
+test('sync : modifier une autre fiche ne doit pas écraser une modification distante',async()=>{
+  const {engine,mem}=appareilSync([{id:'A',v:1},{id:'B',v:2}]);
+  const previous=JSON.stringify([{id:'A',v:1},{id:'B',v:1}]);
+  let writes=0;
+  engine._restGet=async()=>({data:[{id:'A',v:3},{id:'B',v:1}]});
+  engine._restPut=async()=>writes++;
+  await engine._push('samassa_clients',0,false,previous);
+  assert.equal(writes,0);
+  assert.equal(JSON.parse(mem.get('samassa_clients'))[1].v,2);
+  assert.ok(engine._queue.includes('samassa_clients'));
+});
+
+test('sync : la modification locale passe si la version distante correspond à la précédente',async()=>{
+  const {engine}=appareilSync([{id:'A',v:2}]);
+  const previous=JSON.stringify([{id:'A',v:1}]);
+  let saved;
+  engine._restGet=async()=>({data:previous});
+  engine._restPut=async(k,v)=>{saved=v.data;};
+  await engine._push('samassa_clients',0,false,previous);
+  assert.equal(JSON.parse(saved)[0].v,2);
+});
