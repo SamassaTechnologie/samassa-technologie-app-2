@@ -160,23 +160,29 @@ const SyncEngine = {
     }
   },
 
-  async _restGet(key) {
+  async _restGet(key, snapshot) {
     const token = await this._authToken();
     if (!token) throw new Error('Authentification Firebase requise');
-    const response = await fetch(this._restUrl(key, token), { signal: AbortSignal.timeout(12000) });
+    const response = await fetch(this._restUrl(key, token), {
+      headers: snapshot ? { 'X-Firebase-ETag': 'true' } : {},
+      signal: AbortSignal.timeout(12000)
+    });
     if (!response.ok) throw new Error(`Firebase GET ${response.status}`);
+    if (snapshot) snapshot.etag = response.headers.get('ETag');
     return response.json();
   },
 
-  async _restPut(key, value) {
+  async _restPut(key, value, etag) {
+    if (!etag) throw new Error('Version Firebase absente : écriture suspendue');
     const token = await this._authToken();
     if (!token) throw new Error('Authentification Firebase requise');
     const response = await fetch(this._restUrl(key, token), {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'if-match': etag },
       body: JSON.stringify(value),
       signal: AbortSignal.timeout(12000)
     });
+    if (response.status === 412) throw Object.assign(new Error('Modification concurrente'), { conflict: true });
     if (!response.ok) throw new Error(`Firebase PUT ${response.status}`);
     return response.json();
   },
@@ -185,54 +191,58 @@ const SyncEngine = {
      3. PUSH — Envoyer local → Firebase
      (ne touche pas au contenu local)
   ══════════════════════════════════════════ */
-  async _push(key) {
+  _strictList(raw) {
+    const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (!Array.isArray(list)) throw new Error('Format non reconnu : aucune écriture');
+    if (new Set(list.map(x => this._id(x))).size !== list.length)
+      throw new Error('Identifiants en double : aucune écriture');
+    return list;
+  },
+
+  async _push(key, attempt = 0, initial = false) {
     if (!this.db || !this.online) {
       if (!this._queue.includes(key)) this._queue.push(key);
       return;
     }
-
-    /* Une clé absente n'est jamais interprétée comme une demande d'effacement. */
-    const localRaw = localStorage.getItem(key);
-    if (localRaw === null) return;
-
+    if (localStorage.getItem(key) === null) return;
     try {
-      const remote = await this._restGet(key);
-      const remoteList = remote && typeof remote === 'object' && 'data' in remote
-        ? this._parse(remote.data)
-        : [];
-      const localList = this._parse(localRaw);
-
-      /* Fusion non destructive : les éléments locaux actualisés sont prioritaires,
-         mais aucun élément distant absent localement n'est supprimé implicitement. */
-      const merged = new Map();
-      remoteList.forEach(item => merged.set(this._id(item), item));
-      localList.forEach(item => merged.set(this._id(item), item));
-      const safeList = Array.from(merged.values());
-      const safeData = JSON.stringify(safeList);
-
-      /* Réconcilier le stockage local sans déclencher l'intercepteur. */
-      if (safeData !== localRaw && this._origSet) {
-        this._block = true;
-        try { this._origSet(key, safeData); }
-        finally { this._block = false; }
+      const snapshot = {};
+      const remote = await this._restGet(key, snapshot);
+      const remoteList = remote === null ? [] : this._strictList(remote.data);
+      // Relire après le GET : la saisie a pu changer entre-temps.
+      const raw = localStorage.getItem(key);
+      if (raw === null) return;
+      const localList = this._strictList(raw);
+      const merged = new Map(remoteList.map(x => [this._id(x), x]));
+      for (const item of localList) {
+        const id = this._id(item);
+        if ((initial || attempt > 0) && merged.has(id) &&
+            JSON.stringify(merged.get(id)) !== JSON.stringify(item))
+          throw new Error('Versions différentes : vérification nécessaire');
+        merged.set(id, item);
       }
-
-      await this._restPut(key, {
-        data: safeData,
-        device: this._deviceId(),
-        updatedAt: Date.now(),
-        count: safeList.length
-      });
+      const data = JSON.stringify([...merged.values()]);
+      if (data !== JSON.stringify(remoteList)) {
+        await this._restPut(key, {
+          data, device: this._deviceId(), updatedAt: Date.now(), count: merged.size
+        }, snapshot.etag);
+      }
+      if (localStorage.getItem(key) !== raw) {
+        if (attempt < 2) return this._push(key, attempt + 1, initial);
+        throw new Error('Modifications locales en cours');
+      }
+      if (data !== raw && this._origSet) this._origSet(key, data);
+      this._queue = this._queue.filter(k => k !== key);
     } catch (e) {
-      this._block = false;
-      console.warn('[Sync] push échoué:', key, e.message);
+      if (e.conflict && attempt < 2) return this._push(key, attempt + 1, initial);
+      console.warn('[Sync] push suspendu:', key, e.message);
       if (!this._queue.includes(key)) this._queue.push(key);
     }
   },
 
   async _pushAll() {
     if (!this.online) return;
-    await Promise.allSettled(SYNC_KEYS.map(k => this._push(k)));
+    await Promise.allSettled(SYNC_KEYS.map(k => this._push(k, 0, true)));
   },
 
   /* ══════════════════════════════════════════
@@ -243,7 +253,7 @@ const SyncEngine = {
     this._status('syncing');
     const todo = [...this._queue];
     this._queue = [];
-    await Promise.allSettled(todo.map(k => this._push(k)));
+    await Promise.allSettled(todo.map(k => this._push(k, 0, true)));
     this._status('synced');
   },
 
@@ -264,11 +274,11 @@ const SyncEngine = {
       const remote = await this._restGet(key);
       if (!remote || typeof remote !== 'object' || !('data' in remote)) return false;
 
-      const remoteList = this._parse(remote.data);
+      const remoteList = this._strictList(remote.data);
       if (!remoteList.length) return false;
 
       const localRaw  = localStorage.getItem(key) || '[]';
-      const localList = this._parse(localRaw);
+      const localList = this._strictList(localRaw);
 
       /* Index des IDs locaux existants */
       const localIds = new Set(
@@ -286,8 +296,8 @@ const SyncEngine = {
       const merged = [...localList, ...newItems];
 
       this._block = true;
-      localStorage.setItem(key, JSON.stringify(merged));
-      this._block = false;
+      try { this._origSet(key, JSON.stringify(merged)); }
+      finally { this._block = false; }
 
       console.log(`[Sync] Merge ${key}: +${newItems.length} nouveaux items`);
       return true;
@@ -409,6 +419,7 @@ const SyncEngine = {
      UI — Badge de synchronisation
   ══════════════════════════════════════════ */
   _status(state) {
+    if (state === 'synced' && this._queue.length) state = 'error';
     const MAP = {
       'init'          : ['☁',  'Connexion...',  '#D97706'],
       'syncing'       : ['🔄', 'Sync...',        '#D97706'],
