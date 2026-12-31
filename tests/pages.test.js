@@ -493,3 +493,53 @@ test('synchronisation : le push conserve le distant et privilégie le local à I
   ]);
   assert.deepEqual(JSON.parse(mem.get('samassa_test')), saved);
 });
+
+function appareilSync(liste) {
+  const mem = new Map([['samassa_clients', JSON.stringify(liste)]]);
+  const ctx = vm.createContext({
+    window:{addEventListener(){}},navigator:{onLine:true},
+    document:{readyState:'loading',addEventListener(){},getElementById:()=>null,createElement:()=>({}),head:{appendChild(){}}},
+    localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)},
+    console,setTimeout,clearTimeout,AbortSignal
+  });
+  const engine=vm.runInContext(lire('sync.js')+';SyncEngine',ctx);
+  engine.db={}; engine.online=true;
+  return {engine,mem};
+}
+
+test('sync : deux appareils ajoutent simultanément sans perdre de fiche',async()=>{
+  const a=appareilSync([{id:'A'}]), b=appareilSync([{id:'B'}]);
+  let version=1, remote=null, conflits=0;
+  for(const {engine} of [a,b]){
+    engine._restGet=async(k,s)=>{if(s)s.etag=version;return remote;};
+    engine._restPut=async(k,v,tag)=>{
+      if(tag!==version){conflits++;throw Object.assign(new Error('412'),{conflict:true});}
+      remote=v;version++;
+    };
+  }
+  await Promise.all([a.engine._push('samassa_clients'),b.engine._push('samassa_clients')]);
+  assert.equal(conflits,1);
+  await a.engine._mergeKey('samassa_clients');
+  for(const data of [remote.data,a.mem.get('samassa_clients'),b.mem.get('samassa_clients')])
+    assert.deepStrictEqual(JSON.parse(data).map(x=>x.id).sort(),['A','B']);
+});
+
+test('sync : un format inconnu ou des identifiants en double ne deviennent pas une liste vide',async()=>{
+  for(const value of [{theme:'dark'},[{id:'A'},{id:'A'}]]){
+    const {engine,mem}=appareilSync(value);
+    let writes=0;
+    engine._restGet=async()=>null; engine._restPut=async()=>writes++;
+    await engine._push('samassa_clients');
+    assert.equal(writes,0);assert.equal(mem.get('samassa_clients'),JSON.stringify(value));
+    assert.ok(engine._queue.includes('samassa_clients'));
+  }
+});
+
+test('sync : au démarrage, deux versions de la même fiche restent intactes',async()=>{
+  const {engine,mem}=appareilSync([{id:'A',v:1}]);
+  let writes=0;
+  engine._restGet=async()=>({data:[{id:'A',v:2}]});engine._restPut=async()=>writes++;
+  await engine._push('samassa_clients',0,true);
+  assert.equal(writes,0);assert.equal(JSON.parse(mem.get('samassa_clients'))[0].v,1);
+  assert.ok(engine._queue.includes('samassa_clients'));
+});
