@@ -2,7 +2,7 @@
    SAMASSA TECHNOLOGIE — Service Worker PWA v4.6
    Tous les modules en cache (hors-ligne complet)
 ============================================================ */
-const CACHE_NAME  = 'samassa-pro-v10.2';
+const CACHE_NAME  = 'samassa-pro-v10.3';
 const CACHE_PAGES = 'samassa-pages-v8.1';
 
 const STATIC_ASSETS = [
@@ -68,9 +68,10 @@ self.addEventListener('fetch', event=>{
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE_NAME);
     const cached=await cache.match(name);
-    if(!page && cached)return cached;
+    const critical=name==='sync.js'||name==='recu.js';
+    if(!page && cached && !critical)return cached;
     try {
-      const response=await fetch(req);
+      const response=await fetch(req,critical?{cache:'no-cache'}:{});
       if(response.ok && !response.redirected && !/no-store|private/i.test(response.headers.get('Cache-Control')||'') && (!page||!url.search)){
         try {await cache.put(name,response.clone());}catch{}
       }
