@@ -199,7 +199,7 @@ const SyncEngine = {
     return list;
   },
 
-  async _push(key, attempt = 0, initial = false) {
+  async _push(key, attempt = 0, initial = false, previous = undefined) {
     if (!this.db || !this.online) {
       if (!this._queue.includes(key)) this._queue.push(key);
       return;
@@ -213,10 +213,14 @@ const SyncEngine = {
       const raw = localStorage.getItem(key);
       if (raw === null) return;
       const localList = this._strictList(raw);
+      const before = previous === undefined ? null : new Map(
+        this._strictList(previous ?? '[]').map(x => [this._id(x), JSON.stringify(x)])
+      );
       const merged = new Map(remoteList.map(x => [this._id(x), x]));
       for (const item of localList) {
         const id = this._id(item);
-        if ((initial || attempt > 0) && merged.has(id) &&
+        if (merged.has(id) && (initial || attempt > 0 ||
+            (before && before.get(id) !== JSON.stringify(merged.get(id)))) &&
             JSON.stringify(merged.get(id)) !== JSON.stringify(item))
           throw new Error('Versions différentes : vérification nécessaire');
         merged.set(id, item);
@@ -228,13 +232,13 @@ const SyncEngine = {
         }, snapshot.etag);
       }
       if (localStorage.getItem(key) !== raw) {
-        if (attempt < 2) return this._push(key, attempt + 1, initial);
+        if (attempt < 2) return this._push(key, attempt + 1, initial, previous);
         throw new Error('Modifications locales en cours');
       }
       if (data !== raw && this._origSet) this._origSet(key, data);
       this._queue = this._queue.filter(k => k !== key);
     } catch (e) {
-      if (e.conflict && attempt < 2) return this._push(key, attempt + 1, initial);
+      if (e.conflict && attempt < 2) return this._push(key, attempt + 1, initial, previous);
       console.warn('[Sync] push suspendu:', key, e.message);
       if (!this._queue.includes(key)) this._queue.push(key);
     }
@@ -357,10 +361,11 @@ const SyncEngine = {
     this._origSet = localStorage.setItem.bind(localStorage);
     this._origRemove = localStorage.removeItem.bind(localStorage);
     localStorage.setItem = function(key, value) {
+      const previous = SYNC_KEYS.includes(key) ? localStorage.getItem(key) : undefined;
       engine._origSet(key, value);
       if (!engine._block && SYNC_KEYS.includes(key)) {
         engine._audit(key, 'Enregistrement ou modification');
-        if (engine.ready && engine.online) { engine._status('syncing'); engine._push(key).then(() => engine._status('synced')).catch(() => engine._status('error')); }
+        if (engine.ready && engine.online) { engine._status('syncing'); engine._push(key, 0, false, previous).then(() => engine._status('synced')).catch(() => engine._status('error')); }
         else if (!engine._queue.includes(key)) engine._queue.push(key);
       }
     };
