@@ -592,3 +592,40 @@ test('sync : les collections suivent les droits de chaque métier',()=>{
     assert.ok(!engine._keys().includes('samassa_vault_v1'));
   }
 });
+
+test('sync : les trois réglages restent des objets et se relisent sur le second appareil',async()=>{
+ for(const k of ['samassa_compta_cfg','samassa_catalogue','samassa_postes_config']){
+   const a=appareilSync([]), b=appareilSync([]);
+   const source={taux:18,services:[],ttc:false};
+   let remote={data:'[]'};
+   a.mem.set(k,JSON.stringify(source));
+   a.engine._restGet=async(_,v)=>{v.etag='v1';return remote;};
+   a.engine._restPut=async(_,v,tag)=>{assert.equal(tag,'v1');remote=v;};
+   await a.engine._push(k,0,true);
+   assert.deepEqual(JSON.parse(remote.data),source);
+   b.engine._restGet=async()=>remote;
+   await b.engine._mergeKey(k);
+   assert.deepEqual(JSON.parse(b.mem.get(k)),source);
+   assert.equal(a.engine._queue.length,0);
+ }
+});
+
+test('sync : divergence des réglages, aucune version écrasée',async()=>{
+ const k='samassa_catalogue',a=appareilSync([]);
+ a.mem.set(k,'{"name":"Local"}');
+ let puts=0;
+ a.engine._restGet=async()=>({data:'{"name":"Distant"}'});
+ a.engine._restPut=async()=>puts++;
+ await a.engine._push(k,0,true);
+ assert.equal(a.engine._errors.get(k),'conflit de versions');
+ assert.equal(puts,0);assert.equal(a.mem.get(k),'{"name":"Local"}');
+});
+
+test('sync : un ordre différent des champs ne crée pas de faux conflit',async()=>{
+ const a=appareilSync([{id:1,nom:'A'}]);
+ let puts=0;
+ a.engine._restGet=async()=>({data:[{nom:'A',id:1}]});
+ a.engine._restPut=async()=>puts++;
+ await a.engine._push('samassa_clients',0,true);
+ assert.equal(a.engine._queue.length,0);assert.equal(puts,0);
+});
