@@ -31,7 +31,7 @@
     mouvements.forEach(x => {
       const d = jourDe(x), v = montant(x); if (!d || !v) return;
       const ent = x.type === 'entree', sor = x.type === 'sortie';
-      if (d.startsWith(mois)) {
+      if (d.startsWith(mois) && Number(d.slice(8, 10)) <= j) {
         if (ent) { R.entrees += v; R.parJour[d] = (R.parJour[d] || 0) + v; }
         if (sor) { R.sorties += v; const c = x.cat || 'Autres'; R.cats[c] = (R.cats[c] || 0) + v; }
       } else if (d.startsWith(moisPrec) && parseInt(d.slice(8, 10), 10) <= jusquA) {
@@ -90,7 +90,7 @@
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px">' +
       tuile('Entrées', fmt(R.entrees) + ' F', '#16A34A', variation(R.entrees, R.entreesPrec) + ' vs même période mois dernier') +
       tuile('Sorties', fmt(R.sorties) + ' F', '#DC2626', variation(R.sorties, R.sortiesPrec, true) + ' vs même période mois dernier') +
-      tuile('Bénéfice net', (R.benefice < 0 ? '−' : '') + fmt(Math.abs(R.benefice)) + ' F', R.benefice >= 0 ? '#0369A1' : '#DC2626', variation(R.benefice, R.beneficePrec) + ' vs même période mois dernier') + '</div>' +
+      tuile('Flux net de caisse', (R.benefice < 0 ? '−' : '') + fmt(Math.abs(R.benefice)) + ' F', R.benefice >= 0 ? '#0369A1' : '#DC2626', variation(R.benefice, R.beneficePrec) + ' vs même période mois dernier') + '</div>' +
       objectifTxt +
       '<div style="font-size:12px;color:#475569;margin-top:12px">⭐ ' + meilleur + '</div>' +
       '<div style="font-size:12px;color:#475569;margin-top:4px">📉 Principales dépenses : ' + dep + '</div>' + impayes + '</div></div>';
@@ -99,6 +99,10 @@
   function dessiner() {
     const tab = document.getElementById('tab-dashboard'); if (!tab) return;
     let zone = document.getElementById('bilan-mois');
+    if (typeof Auth === 'undefined' || !Auth.user || Auth.role !== 'administrateur') {
+      if (zone) zone.remove();
+      return;
+    }
     if (!zone) {
       zone = document.createElement('div'); zone.id = 'bilan-mois';
       const repere = tab.querySelector('.dashboard-section-label');
@@ -168,6 +172,8 @@
   (function attendreRole(n) { if (!filtrerParRole() && n < 40) setTimeout(() => attendreRole(n + 1), 500); else dessinerRecents(); })(0);
   window.__dashPlusRaccourcis = { filtrerParRole, noter, dessinerRecents };
 
+  if (typeof MutationObserver === 'function')
+    new MutationObserver(dessiner).observe(document.documentElement, {attributes:true, attributeFilter:['data-role']});
   window.__dashPlusCalculer = calculer;
   const base = window.loadDashboard;
   if (typeof base === 'function') window.loadDashboard = function () { const r = base.apply(this, arguments); try { dessiner(); } catch (e) {} return r; };

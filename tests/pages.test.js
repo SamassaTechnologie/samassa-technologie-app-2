@@ -565,3 +565,30 @@ test('sync : la modification locale passe si la version distante correspond à l
   await engine._push('samassa_clients',0,false,previous);
   assert.equal(JSON.parse(saved)[0].v,2);
 });
+
+require('./finance-pilotage.test.js');
+
+test('droits : refus des pages inconnues et absence de privilèges avant connexion',async()=>{
+  const ctx=vm.createContext({window:{location:{pathname:'/login.html'}},document:{readyState:'loading',addEventListener(){}}});
+  const auth=vm.runInContext(lire('auth.js')+';Auth',ctx);
+  assert.equal(auth.can('sales'),false);
+  for(const role of ['administrateur','technicien','responsable_stock','caissier']){
+    auth.role=role;
+    assert.equal(auth.canPage('nouvelle-page.html'),false);
+    assert.equal(auth.canPage('index.html'),true);
+    assert.equal(auth.canPage('backup.html'),role==='administrateur');
+    assert.equal(auth.canPage('inventaire.html'),['administrateur','responsable_stock'].includes(role));
+  }
+});
+
+test('sync : les collections suivent les droits de chaque métier',()=>{
+  const ctx=vm.createContext({window:{addEventListener(){}},navigator:{onLine:true},document:{readyState:'loading',addEventListener(){},getElementById:()=>null,createElement:()=>({}),head:{appendChild(){}}},localStorage:{getItem:()=>null,setItem(){},removeItem(){}},Auth:{role:null},console});
+  const engine=vm.runInContext(lire('sync.js')+';SyncEngine',ctx);
+  assert.equal(engine._keys().length,0);
+  for(const [role,n] of Object.entries({administrateur:36,caissier:11,technicien:8,responsable_stock:8})){
+    ctx.Auth.role=role;
+    assert.equal(engine._keys().length,n);
+    assert.equal(engine._keys().includes('samassa_employes'),role==='administrateur');
+    assert.ok(!engine._keys().includes('samassa_vault_v1'));
+  }
+});

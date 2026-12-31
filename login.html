@@ -206,7 +206,11 @@ async function doLogin() {
     if (ok) {
       btn.textContent = '✅ Connecté !';
       btn.style.background = 'linear-gradient(135deg,#059652,#10B981)';
-      const target = localStorage.getItem('_samassa_login_target');
+      let target='index.html';
+      try {
+        const url=new URL(localStorage.getItem('_samassa_login_target')||'index.html',location.href);
+        if(url.origin===location.origin && /^\/[a-z0-9_-]+\.html$/i.test(url.pathname) && !url.pathname.endsWith('/login.html'))target=url.pathname+url.search+url.hash;
+      } catch { /* Retour à l’accueil */ }
       localStorage.setItem('_samassa_admin_email', email);
       localStorage.removeItem('_samassa_login_target');
       setTimeout(() => window.location.replace(target || 'index.html'), 400);

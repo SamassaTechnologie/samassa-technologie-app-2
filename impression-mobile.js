@@ -76,6 +76,11 @@
       onclone: function (doc, el) {   /* le document seul, à la largeur d'une feuille, avec la mise en page « grand écran » */
         doc.body.innerHTML = ''; doc.body.appendChild(el); doc.documentElement.removeAttribute('data-theme');
         doc.body.style.cssText = 'margin:0;padding:0;background:#fff;width:' + L + 'px;overflow:visible';
+        // L’aperçu A4 d’un reçu ne doit pas inclure la copie du ticket 80 mm.
+        if (a4 && el.id === 'docInner') {
+          el.classList.remove('is-t80');
+          el.querySelectorAll('#t80').forEach(function (ticket) { ticket.remove(); });
+        }
         el.hidden = false; el.style.cssText += ';display:block;width:' + L + 'px;max-width:none;margin:0;box-shadow:none;border:0;border-radius:0;background:#fff;' + (a4 ? 'padding:38px;box-sizing:border-box;' : '');
         el.querySelectorAll('.mj-glisser, .t80-avis, .no-print').forEach(function (x) { x.remove(); });
       }
@@ -84,7 +89,7 @@
   }
   var css = null;
   function panneau() {
-    if (!css) { css = document.createElement('style'); css.textContent = '#im-voile{position:fixed;inset:0;z-index:99999;background:rgba(10,22,40,.55);display:flex;align-items:flex-end;justify-content:center}#im-carte{background:#fff;color:#0A1628;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));font:15px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 -8px 30px rgba(0,0,0,.3)}#im-carte h3{margin:0 0 6px;font-size:17px}#im-carte p{margin:0 0 12px;color:#475569;font-size:13.5px}#im-carte button{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:700;margin-top:8px;min-height:48px;cursor:pointer}#im-go{background:#16A34A;color:#fff}#im-go:disabled{background:#94A3B8}#im-dl{background:#0877B9;color:#fff}#im-dir{background:#E2E8F0;color:#0A1628}#im-x{background:none;color:#DC2626}@media print{#im-voile{display:none!important}}'; document.head.appendChild(css); }
+    if (!css) { css = document.createElement('style'); css.textContent = '#im-voile{position:fixed;inset:0;z-index:99999;background:rgba(10,22,40,.55);display:flex;align-items:flex-end;justify-content:center}#im-carte{background:#fff;color:#0A1628;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));font:15px/1.45 system-ui,-apple-system,sans-serif;box-shadow:0 -8px 30px rgba(0,0,0,.3)}#im-carte h3{margin:0 0 6px;font-size:17px}#im-carte p{margin:0 0 12px;color:#475569;font-size:13.5px}#im-carte button{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:inherit;font-weight:700;margin-top:8px;min-height:48px;cursor:pointer}#im-go{background:#16A34A;color:#fff}#im-go:disabled{background:#94A3B8}#im-carte button[hidden]{display:none!important}#im-dl{background:#0877B9;color:#fff}#im-dir{background:#E2E8F0;color:#0A1628}#im-x{background:none;color:#DC2626}@media print{#im-voile{display:none!important}}'; document.head.appendChild(css); }
     var v = document.getElementById('im-voile'); if (v) v.remove();
     v = document.createElement('div'); v.id = 'im-voile'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-modal', 'true');
     v.innerHTML = '<div id="im-carte"><h3>🖨️ Imprimer le document</h3><p id="im-msg">Préparation du PDF…</p><button id="im-go" disabled>Préparation…</button><button id="im-dl" hidden>⬇️ Télécharger le PDF</button><button id="im-dir">Essayer l\'impression directe</button><button id="im-x">✕ Fermer</button></div>';
