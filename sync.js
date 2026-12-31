@@ -102,7 +102,7 @@ const SyncEngine = {
     const pending=[...new Set([...this._queue,...this._errors.keys()])];
     const summary=pending.map(k=>(labels[k]||k.replace(/^_?samassa_/,'').replaceAll('_',' '))+' : '+(this._errors.get(k)||'en attente'));
     if(!summary.length){alert('Aucune rubrique en attente. Si le voyant est rouge, vérifiez votre connexion et votre session.');return;}
-    alert('Synchronisation à vérifier (v10.3)\n\n'+summary.join('\n')+'\n\nGardez les données des deux appareils. Ne supprimez aucune copie. En cas de conflit, comparez les fiches avant toute correction.');
+    alert('Synchronisation à vérifier (v10.4)\n\n'+summary.join('\n')+'\n\nGardez les données des deux appareils. Ne supprimez aucune copie. En cas de conflit, comparez les fiches avant toute correction.');
   },
   db:      null,
   ready:   false,
@@ -441,7 +441,7 @@ const SyncEngine = {
       const [here,there]=this._records(key,[localList,remoteList]);
       const localIds=new Map(here);
       const newItems=there.filter(([id])=>!localIds.has(id)).map(([,item])=>item);
-      if(this._history(key)&&there.some(([id,item])=>localIds.has(id)&&
+      if((this._history(key)||key==='samassa_bons_reparation')&&there.some(([id,item])=>localIds.has(id)&&
          this._canonical(localIds.get(id))!==this._canonical(item))){
         throw new Error('Versions différentes');
       }

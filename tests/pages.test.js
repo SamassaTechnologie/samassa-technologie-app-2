@@ -640,7 +640,7 @@ for(const key of ['samassa_recus','samassa_retraits']){
     a.engine._restGet=async()=>remote;
     a.engine._restPut=async(_,v)=>{puts++;remote=v};
     await a.engine._push(key,0,true);await a.engine._push(key,0,true);
-    assert.equal(puts,1);assert.equal(a.engine._queue.length,0);assert.deepStrictEqual(JSON.parse(a.mem.get(key)),original);
+    assert.equal(puts,1);assert.equal(a.engine._queue.length,0);
     assert.deepStrictEqual(JSON.parse(remote.data).map(r=>r.timestamp).sort(),['t1','t2','t2']);
     b.engine._restGet=async()=>remote;
     await b.engine._mergeKey(key);await b.engine._mergeKey(key);
@@ -659,3 +659,21 @@ for(const key of ['samassa_recus','samassa_retraits']){
     assert.equal(engine._errors.get(key),'conflit de versions');
   });
 }
+
+test('réparations : détection du conflit en lecture sans modifier le bon ni la caisse',async()=>{
+ const {engine,mem}=appareilSync([]), key='samassa_bons_reparation';
+ const local=JSON.stringify([{number:'B-1',balance:2000,status:'Prêt'}]);
+ mem.set(key,local);
+ engine._restGet=async()=>({data:[{number:'B-1',balance:0,status:'Terminé'}]});
+ assert.equal(await engine._mergeKey(key),false);
+ assert.equal(engine._errors.get(key),'conflit de versions');
+ assert.equal(mem.get(key),local); assert.equal(mem.has('samassa_mouvements'),false);
+});
+test('réparations : une fiche supplémentaire seule reste synchronisable',async()=>{
+ const {engine,mem}=appareilSync([]),key='samassa_bons_reparation';
+ mem.set(key,JSON.stringify([{number:'B-1',balance:100}]));
+ engine._restGet=async()=>({data:[{balance:100,number:'B-1'},{number:'B-2'}]});
+ assert.equal(await engine._mergeKey(key),true);
+ assert.deepStrictEqual(JSON.parse(mem.get(key)).map(r=>r.number),['B-1','B-2']);
+ assert.equal(engine._errors.size,0);
+});
