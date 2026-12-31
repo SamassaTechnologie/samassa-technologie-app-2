@@ -98,10 +98,10 @@ const SyncEngine = {
     return results;
   },
   _explain() {
-    const labels={samassa_clients:'Clients',samassa_stock_v2:'Stock',samassa_mouvements:'Mouvements'};
+    const labels={samassa_catalogue:'Catalogue',samassa_postes_config:'Réglages cyber',samassa_compta_cfg:'Réglages comptables',samassa_clients:'Clients',samassa_stock_v2:'Stock',samassa_mouvements:'Mouvements'};
     const pending=[...new Set([...this._queue,...this._errors.keys()])];
     const summary=pending.map(k=>(labels[k]||k.replace(/^_?samassa_/,'').replaceAll('_',' '))+' : '+(this._errors.get(k)||'en attente'));
-    if(!summary.length)return;
+    if(!summary.length){alert('Aucune rubrique en attente. Si le voyant est rouge, vérifiez votre connexion et votre session.');return;}
     alert('Synchronisation à vérifier\n\n'+summary.join('\n')+'\n\nGardez les données des deux appareils. Ne supprimez aucune copie. En cas de conflit, comparez les fiches avant toute correction.');
   },
   db:      null,
@@ -256,6 +256,31 @@ const SyncEngine = {
      3. PUSH — Envoyer local → Firebase
      (ne touche pas au contenu local)
   ══════════════════════════════════════════ */
+  _settingsKey(key) {
+    return ['samassa_compta_cfg','samassa_catalogue','samassa_postes_config'].includes(key);
+  },
+  _settings(raw) {
+    const value=typeof raw==='string'?JSON.parse(raw):raw;
+    // Les anciennes versions ont parfois remplacé une configuration par [].
+    if(Array.isArray(value)&&!value.length)return null;
+    if(!value||Array.isArray(value)||typeof value!=='object')throw new Error('Format de configuration inattendu');
+    return value;
+  },
+  _canonical(data) {
+    return JSON.stringify(data,(_,x)=>x && typeof x==='object' && !Array.isArray(x)
+      ? Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])) : x);
+  },
+  _reason(e) {
+    const message=String(e?.message||'');
+    if(e.conflict||/Versions différentes|concurrente/.test(message))return 'conflit de versions';
+    if(/double/.test(message))return 'identifiants en double';
+    if(/Format|JSON/.test(message)||e.name==='SyntaxError')return 'format à vérifier';
+    if(/401|403|Authentification/.test(message))return 'accès refusé ou session expirée';
+    if(/Version Firebase/.test(message))return 'version Firebase indisponible';
+    if(e.name==='QuotaExceededError')return 'stockage du téléphone plein';
+    if(e.name==='TimeoutError'||e.name==='AbortError')return 'délai dépassé';
+    return /Firebase (GET|PUT) \d+/.test(message)?message:'connexion interrompue';
+  },
   _strictList(raw) {
     const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (!Array.isArray(list)) throw new Error('Format non reconnu : aucune écriture');
@@ -270,29 +295,47 @@ const SyncEngine = {
       if (!this._queue.includes(key)) this._queue.push(key);
       return;
     }
-    if (localStorage.getItem(key) === null) return;
+    if (localStorage.getItem(key) === null) {
+      this._queue=this._queue.filter(k=>k!==key);
+      this._errors.delete(key);
+      return;
+    }
     try {
       const snapshot = {};
       const remote = await this._restGet(key, snapshot);
-      const remoteList = remote === null ? [] : this._strictList(remote.data);
+
       // Relire après le GET : la saisie a pu changer entre-temps.
       const raw = localStorage.getItem(key);
       if (raw === null) return;
+      if(this._settingsKey(key)){
+        const local=this._settings(raw),cloud=remote===null?null:this._settings(remote.data);
+        if(!local && cloud)this._origSet(key,JSON.stringify(cloud));
+        else if(local && this._canonical(local)!==this._canonical(cloud)){
+          if(cloud && (previous==null||this._canonical(this._settings(previous))!==this._canonical(cloud)))
+            throw new Error('Versions différentes');
+          await this._restPut(key,{data:JSON.stringify(local),device:this._deviceId(),updatedAt:Date.now(),count:1},snapshot.etag);
+          if(localStorage.getItem(key)!==raw)throw new Error('Modifications locales en cours');
+        }
+        this._errors.delete(key);
+        this._queue=this._queue.filter(k=>k!==key);
+        return;
+      }
+      const remoteList = remote === null ? [] : this._strictList(remote.data);
       const localList = this._strictList(raw);
       const before = previous === undefined ? null : new Map(
-        this._strictList(previous ?? '[]').map(x => [this._id(x), JSON.stringify(x)])
+        this._strictList(previous ?? '[]').map(x => [this._id(x), this._canonical(x)])
       );
       const merged = new Map(remoteList.map(x => [this._id(x), x]));
       for (const item of localList) {
         const id = this._id(item);
         if (merged.has(id) && (initial || attempt > 0 ||
-            (before && before.get(id) !== JSON.stringify(merged.get(id)))) &&
-            JSON.stringify(merged.get(id)) !== JSON.stringify(item))
+            (before && before.get(id) !== this._canonical(merged.get(id)))) &&
+            this._canonical(merged.get(id)) !== this._canonical(item))
           throw new Error('Versions différentes : vérification nécessaire');
         merged.set(id, item);
       }
       const data = JSON.stringify([...merged.values()]);
-      if (data !== JSON.stringify(remoteList)) {
+      if (this._canonical([...merged.values()]) !== this._canonical(remoteList)) {
         await this._restPut(key, {
           data, device: this._deviceId(), updatedAt: Date.now(), count: merged.size
         }, snapshot.etag);
@@ -306,7 +349,7 @@ const SyncEngine = {
       this._queue = this._queue.filter(k => k !== key);
     } catch (e) {
       if (e.conflict && attempt < 2) return this._push(key, attempt + 1, initial, previous);
-      this._errors.set(key, /Versions différentes|concurrente/.test(e.message)?'conflit de versions':/Format|double|JSON/.test(e.message)?'format à vérifier':'envoi interrompu');
+      this._errors.set(key,this._reason(e));
       console.warn('[Sync] push suspendu:', key, e.message);
       if (!this._queue.includes(key)) this._queue.push(key);
     }
@@ -347,6 +390,17 @@ const SyncEngine = {
       if (!this._queue.includes(key)) this._errors.delete(key);
       if (!remote || typeof remote !== 'object' || !('data' in remote)) return false;
 
+      if(this._settingsKey(key)){
+        const cloud=this._settings(remote.data);
+        if(!cloud)return false;
+        const raw=localStorage.getItem(key);
+        if(raw!==null&&this._settings(raw)){
+          if(this._canonical(this._settings(raw))!==this._canonical(cloud))throw new Error('Versions différentes');
+          return false;
+        }
+        this._origSet(key,JSON.stringify(cloud));
+        return true;
+      }
       const remoteList = this._strictList(remote.data);
       if (!remoteList.length) return false;
 
@@ -376,7 +430,7 @@ const SyncEngine = {
       return true;
 
     } catch (e) {
-      if(!this._queue.includes(key))this._errors.set(key,'lecture interrompue');
+      if(!this._queue.includes(key))this._errors.set(key,this._reason(e));
       console.warn('[Sync] merge échoué:', key, e.message);
       return false;
     }
@@ -406,7 +460,16 @@ const SyncEngine = {
     if (!this.db || this._pollTimer) return;
     /* REST n’a pas d’écoute WebSocket : polling léger multi-appareils. */
     this._pollTimer = setInterval(() => {
-      if (!document.hidden && this.online) this._mergeAll();
+      if (!document.hidden && this.online && !this._polling) {
+        this._mergeAll().then(async()=>{
+          // Ne relancer que les interruptions temporaires, jamais forcer un conflit.
+          const retry=this._queue.filter(k=>['délai dépassé','connexion interrompue'].includes(this._errors.get(k)));
+          if(retry.length){
+            await this._batch(retry,k=>this._push(k,0,true));
+            this._status(this.online?'synced':'offline');
+          }
+        });
+      }
     }, 30000);
   },
 
@@ -508,6 +571,8 @@ const SyncEngine = {
     };
     const [icon, label, dot] = MAP[state] || MAP['offline'];
     const txt = icon + ' ' + label;
+    const details=document.getElementById('st-sync')?.parentElement;
+    if(details && !details.dataset.syncExplain){details.dataset.syncExplain='1';details.addEventListener('click',ev=>{if(ev.target===details)this._explain();});}
 
     document.querySelectorAll('.sync-pill, #cloud-status, #st-sync').forEach(el => {
       el.textContent = txt;

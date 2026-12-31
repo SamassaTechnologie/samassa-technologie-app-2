@@ -2,7 +2,7 @@
    SAMASSA TECHNOLOGIE — Service Worker PWA v4.6
    Tous les modules en cache (hors-ligne complet)
 ============================================================ */
-const CACHE_NAME  = 'samassa-pro-v10.1';
+const CACHE_NAME  = 'samassa-pro-v10.2';
 const CACHE_PAGES = 'samassa-pages-v8.1';
 
 const STATIC_ASSETS = [
