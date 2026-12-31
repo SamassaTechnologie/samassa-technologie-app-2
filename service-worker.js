@@ -2,11 +2,11 @@
    SAMASSA TECHNOLOGIE — Service Worker PWA v4.6
    Tous les modules en cache (hors-ligne complet)
 ============================================================ */
-const CACHE_NAME  = 'samassa-pro-v10.3';
+const CACHE_NAME  = 'samassa-pro-v10.4';
 const CACHE_PAGES = 'samassa-pages-v8.1';
 
 const STATIC_ASSETS = [
-  'index.html','accueil.css','accueil.js','finance-pilotage.js','coffre.js','iloveapi.html','scanner.html','analytics.html','login.html',
+  'index.html','accueil.css','versions.js','accueil.js','finance-pilotage.js','coffre.js','iloveapi.html','scanner.html','analytics.html','login.html',
   'facture.html','facture.js',
   'facture_materiel.html','facture_materiel.js',
   'facture_cyber.html','facture_cyber.js','cyber-docs.html',
