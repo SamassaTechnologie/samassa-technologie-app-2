@@ -444,6 +444,10 @@ function saveDoc() {
 
   /* 1️⃣  Enregistrer le reçu */
   const list = JSON.parse(localStorage.getItem('samassa_recus') || '[]');
+  if(!num.trim() || list.some(r=>String(r.number||'').trim().toUpperCase()===num.trim().toUpperCase())){
+    ST.toast('Numéro vide ou déjà enregistré. Aucun nouvel encaissement. Pour un autre reçu, utilisez un nouveau numéro.', 'error');
+    return;
+  }
   list.push({
     number:    num,
     client,

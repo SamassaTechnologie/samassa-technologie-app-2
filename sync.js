@@ -98,11 +98,11 @@ const SyncEngine = {
     return results;
   },
   _explain() {
-    const labels={samassa_catalogue:'Catalogue',samassa_postes_config:'Réglages cyber',samassa_compta_cfg:'Réglages comptables',samassa_clients:'Clients',samassa_stock_v2:'Stock',samassa_mouvements:'Mouvements'};
+    const labels={samassa_recus:'Reçus',samassa_retraits:'Retraits',samassa_catalogue:'Catalogue',samassa_postes_config:'Réglages cyber',samassa_compta_cfg:'Réglages comptables',samassa_clients:'Clients',samassa_stock_v2:'Stock',samassa_mouvements:'Mouvements'};
     const pending=[...new Set([...this._queue,...this._errors.keys()])];
     const summary=pending.map(k=>(labels[k]||k.replace(/^_?samassa_/,'').replaceAll('_',' '))+' : '+(this._errors.get(k)||'en attente'));
     if(!summary.length){alert('Aucune rubrique en attente. Si le voyant est rouge, vérifiez votre connexion et votre session.');return;}
-    alert('Synchronisation à vérifier\n\n'+summary.join('\n')+'\n\nGardez les données des deux appareils. Ne supprimez aucune copie. En cas de conflit, comparez les fiches avant toute correction.');
+    alert('Synchronisation à vérifier (v10.3)\n\n'+summary.join('\n')+'\n\nGardez les données des deux appareils. Ne supprimez aucune copie. En cas de conflit, comparez les fiches avant toute correction.');
   },
   db:      null,
   ready:   false,
@@ -281,10 +281,38 @@ const SyncEngine = {
     if(e.name==='TimeoutError'||e.name==='AbortError')return 'délai dépassé';
     return /Firebase (GET|PUT) \d+/.test(message)?message:'connexion interrompue';
   },
-  _strictList(raw) {
+  _history(key){return key==='samassa_recus'||key==='samassa_retraits';},
+  // Les anciens numéros peuvent être réutilisés. L'identité de synchronisation
+  // est interne : ne jamais renuméroter les justificatifs ou toucher à la caisse.
+  _records(key, lists){
+    if(!this._history(key))return lists.map(rows=>rows.map(item=>[this._id(item),item]));
+    const repeated=new Set();
+    for(const rows of lists){
+      const seen=new Set();
+      for(const row of rows){
+        if(!row||typeof row!=='object'||Array.isArray(row))throw new Error('Format de pièce incorrect');
+        const id=this._id(row);
+        if(seen.has(id))repeated.add(id);
+        seen.add(id);
+      }
+    }
+    return lists.map(rows=>{
+      const counts=new Map();
+      return rows.map(item=>{
+        const id=this._id(item);
+        if(!repeated.has(id))return [JSON.stringify([id]),item];
+        const stamp=item.timestamp??item.createdAt??null;
+        const base=JSON.stringify([id,stamp]);
+        const n=counts.get(base)||0;
+        counts.set(base,n+1);
+        return [JSON.stringify([id,stamp,n]),item];
+      });
+    });
+  },
+  _strictList(raw,key) {
     const list = typeof raw === 'string' ? JSON.parse(raw) : raw;
     if (!Array.isArray(list)) throw new Error('Format non reconnu : aucune écriture');
-    if (new Set(list.map(x => this._id(x))).size !== list.length)
+    if (!this._history(key) && new Set(list.map(x => this._id(x))).size !== list.length)
       throw new Error('Identifiants en double : aucune écriture');
     return list;
   },
@@ -320,14 +348,14 @@ const SyncEngine = {
         this._queue=this._queue.filter(k=>k!==key);
         return;
       }
-      const remoteList = remote === null ? [] : this._strictList(remote.data);
-      const localList = this._strictList(raw);
-      const before = previous === undefined ? null : new Map(
-        this._strictList(previous ?? '[]').map(x => [this._id(x), this._canonical(x)])
-      );
-      const merged = new Map(remoteList.map(x => [this._id(x), x]));
-      for (const item of localList) {
-        const id = this._id(item);
+      const remoteList = remote === null ? [] : this._strictList(remote.data,key);
+      const localList = this._strictList(raw,key);
+      const [remoteRows,localRows,oldRows]=this._records(key,[
+        remoteList,localList,previous==null?[]:this._strictList(previous,key)
+      ]);
+      const before=previous===undefined?null:new Map(oldRows.map(([id,x])=>[id,this._canonical(x)]));
+      const merged=new Map(remoteRows);
+      for(const [id,item] of localRows){
         if (merged.has(id) && (initial || attempt > 0 ||
             (before && before.get(id) !== this._canonical(merged.get(id)))) &&
             this._canonical(merged.get(id)) !== this._canonical(item))
@@ -344,7 +372,11 @@ const SyncEngine = {
         if (attempt < 2) return this._push(key, attempt + 1, initial, previous);
         throw new Error('Modifications locales en cours');
       }
-      if (data !== raw && this._origSet) this._origSet(key, data);
+      if(this._history(key)){
+        const localIds=new Set(localRows.map(([id])=>id));
+        const additions=remoteRows.filter(([id])=>!localIds.has(id)).map(([,item])=>item);
+        if(additions.length&&this._origSet)this._origSet(key,JSON.stringify([...localList,...additions]));
+      }else if (data !== raw && this._origSet) this._origSet(key, data);
       this._errors.delete(key);
       this._queue = this._queue.filter(k => k !== key);
     } catch (e) {
@@ -401,22 +433,18 @@ const SyncEngine = {
         this._origSet(key,JSON.stringify(cloud));
         return true;
       }
-      const remoteList = this._strictList(remote.data);
+      const remoteList = this._strictList(remote.data,key);
       if (!remoteList.length) return false;
 
       const localRaw  = localStorage.getItem(key) || '[]';
-      const localList = this._strictList(localRaw);
-
-      /* Index des IDs locaux existants */
-      const localIds = new Set(
-        localList.map(item => this._id(item))
-      );
-
-      /* Trouver les items distants absents en local */
-      const newItems = remoteList.filter(
-        item => !localIds.has(this._id(item))
-      );
-
+      const localList=this._strictList(localRaw,key);
+      const [here,there]=this._records(key,[localList,remoteList]);
+      const localIds=new Map(here);
+      const newItems=there.filter(([id])=>!localIds.has(id)).map(([,item])=>item);
+      if(this._history(key)&&there.some(([id,item])=>localIds.has(id)&&
+         this._canonical(localIds.get(id))!==this._canonical(item))){
+        throw new Error('Versions différentes');
+      }
       if (!newItems.length) return false;
 
       /* Ajouter les nouveaux items SANS toucher aux existants */

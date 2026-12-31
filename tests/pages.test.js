@@ -629,3 +629,33 @@ test('sync : un ordre différent des champs ne crée pas de faux conflit',async(
  await a.engine._push('samassa_clients',0,true);
  assert.equal(a.engine._queue.length,0);assert.equal(puts,0);
 });
+
+for(const key of ['samassa_recus','samassa_retraits']){
+  test(key+' : numéros répétés conservés malgré un ordre différent et deux relances',async()=>{
+    const entry=(t)=>({[key==='samassa_recus'?'number':'recuNumber']:'REC-1',timestamp:t,total:400});
+    const a=appareilSync([]),b=appareilSync([]);
+    const original=[entry('t1'),entry('t2'),entry('t2')];
+    a.mem.set(key,JSON.stringify(original));
+    let remote={data:JSON.stringify([entry('t2'),entry('t1')])},puts=0;
+    a.engine._restGet=async()=>remote;
+    a.engine._restPut=async(_,v)=>{puts++;remote=v};
+    await a.engine._push(key,0,true);await a.engine._push(key,0,true);
+    assert.equal(puts,1);assert.equal(a.engine._queue.length,0);assert.deepStrictEqual(JSON.parse(a.mem.get(key)),original);
+    assert.deepStrictEqual(JSON.parse(remote.data).map(r=>r.timestamp).sort(),['t1','t2','t2']);
+    b.engine._restGet=async()=>remote;
+    await b.engine._mergeKey(key);await b.engine._mergeKey(key);
+    assert.equal(JSON.parse(b.mem.get(key)).length,3);
+    assert.equal(b.mem.has('samassa_mouvements'),false);
+  });
+  test(key+' : un numéro ambigu sans date reste en attente, sans écriture',async()=>{
+    const {engine,mem}=appareilSync([]);
+    const local=[{number:'X',total:7},{number:'X',total:8}];
+    mem.set(key,JSON.stringify(local));
+    let writes=0;
+    engine._restGet=async()=>({data:[{number:'X',total:9}]});
+    engine._restPut=async()=>writes++;
+    await engine._push(key,0,true);
+    assert.equal(writes,0);assert.deepStrictEqual(JSON.parse(mem.get(key)),local);
+    assert.equal(engine._errors.get(key),'conflit de versions');
+  });
+}

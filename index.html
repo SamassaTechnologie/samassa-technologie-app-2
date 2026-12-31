@@ -1071,7 +1071,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
 <script src="esc.js"></script>
 <script src="auth.js?v=firebase1"></script>
 <script src="firebase-config.js"></script>
-<script src="sync.js?v=5"></script>
+<script src="sync.js?v=103"></script>
 
 <script>
 setTimeout(()=>document.getElementById('app-splash')?.classList.add('hide'),1400);
@@ -1449,6 +1449,7 @@ function confirmBulkRetraits(){
   const recus=getData('samassa_recus'),retrieved=getData('samassa_retraits');
   const already=new Set(retrieved.map(r=>r.recuNumber));
   const selected=recus.filter(r=>nums.includes(r.number)&&!already.has(r.number));
+  if(new Set(selected.map(r=>r.number)).size!==selected.length){toast('Plusieurs reçus portent le même numéro. Vérifiez les fiches avant le retrait.','error');return;}
   if(!selected.length){toast('Ces récupérations sont déjà enregistrées.','info');renderRetraits();return;}
   if(!confirm(`Confirmer la récupération de ${selected.length} personne(s) ?`))return;
   const now=new Date(),heure=now.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}),dateRetrait=today();
@@ -1463,6 +1464,8 @@ function confirmRetrait(num,client,phone,nina){
   if(!confirm('Confirmer la récupération de la carte de '+client+' ?'))return;
   const h=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
   const list=getData('samassa_retraits');
+  if(list.some(r=>r.recuNumber===num)){toast('Récupération déjà enregistrée.','info');return;}
+  if(getData('samassa_recus').filter(r=>r.number===num).length>1){toast('Plusieurs reçus portent ce numéro. Vérifiez les fiches avant le retrait.','error');return;}
   list.push({recuNumber:num,client,phone,nina,dateRetrait:today(),heureRetrait:h,timestamp:new Date().toISOString()});
   localStorage.setItem('samassa_retraits',JSON.stringify(list));
   sendPickupConfirmSMS(phone,client,num,today());
