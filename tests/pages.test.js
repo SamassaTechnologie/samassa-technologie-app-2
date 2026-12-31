@@ -426,3 +426,142 @@ test('catalogue: un service décoché n\'est pas publié', () => {
   const l = C.articles([], { services: [{ n: 'A', p: 100, c: 'X' }, { n: 'B', p: 0, c: 'X', off: true }, { n: 'C', p: 0, c: 'Y', off: false }] });
   assert.deepEqual(l.map(x => x[0]), ['A', 'C']);
 });
+
+test('synchronisation : identifiants stables et sans collision pour objets incomplets', () => {
+  const mem = new Map();
+  const ctx = {
+    window: { addEventListener() {} },
+    navigator: { onLine: true },
+    document: { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelectorAll: () => [], createElement: () => ({}) , head: { appendChild() {} } },
+    localStorage: { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    console, setTimeout, clearTimeout, AbortSignal, fetch: async () => { throw new Error('fetch inattendu'); }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(lire('sync.js'), ctx);
+  const ids = vm.runInContext(`[
+    SyncEngine._id({ id: 12 }),
+    SyncEngine._id({ number: 'R-1' }),
+    SyncEngine._id({ date: '2026-12-01', desc: 'Vente', amount: 500 }),
+    SyncEngine._id({ other: 'A' }),
+    SyncEngine._id({ other: 'B' }),
+    SyncEngine._id(null)
+  ]`, ctx);
+  assert.deepEqual(Array.from(ids), ['12', 'R-1', '2026-12-01_Vente_500', '{"other":"A"}', '{"other":"B"}', 'null']);
+});
+
+test('synchronisation : une clé locale absente ne déclenche aucun PUT', async () => {
+  const mem = new Map(), ctx = {
+    window: { addEventListener() {} }, navigator: { onLine: true },
+    document: { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelectorAll: () => [], createElement: () => ({}), head: { appendChild() {} } },
+    localStorage: { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    console, setTimeout, clearTimeout, AbortSignal
+  };
+  vm.createContext(ctx); vm.runInContext(lire('sync.js'), ctx);
+  let gets = 0, puts = 0;
+  vm.runInContext(`SyncEngine.db = {}; SyncEngine.online = true;
+    SyncEngine._restGet = async () => { globalThis.__gets++; return []; };
+    SyncEngine._restPut = async () => { globalThis.__puts++; };
+  `, Object.assign(ctx, { __gets: 0, __puts: 0 }));
+  await vm.runInContext(`SyncEngine._push('cle-absente')`, ctx);
+  gets = ctx.__gets; puts = ctx.__puts;
+  assert.equal(gets, 0); assert.equal(puts, 0);
+});
+
+test('synchronisation : le push conserve le distant et privilégie le local à ID égal', async () => {
+  const mem = new Map([['samassa_test', JSON.stringify([{ id: 'A', value: 'local' }, { id: 'C', value: 'local-seul' }])]]);
+  const ctx = {
+    window: { addEventListener() {} }, navigator: { onLine: true },
+    document: { readyState: 'loading', addEventListener() {}, getElementById: () => null, querySelectorAll: () => [], createElement: () => ({}), head: { appendChild() {} } },
+    localStorage: { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, v), removeItem: k => mem.delete(k) },
+    console, setTimeout, clearTimeout, AbortSignal
+  };
+  vm.createContext(ctx); vm.runInContext(lire('sync.js'), ctx);
+  ctx.__remote = [{ id: 'A', value: 'distant-ancien' }, { id: 'B', value: 'distant-seul' }];
+  ctx.__written = null;
+  vm.runInContext(`SyncEngine.db = {}; SyncEngine.online = true;
+    // Conserver le setter natif capturé avant interception par SyncEngine.
+    SyncEngine._restGet = async () => ({ data: globalThis.__remote });
+    SyncEngine._restPut = async (k, v) => { globalThis.__written = v; };
+    SyncEngine._deviceId = () => 'device-test';
+  `, ctx);
+  await vm.runInContext(`SyncEngine._push('samassa_test')`, ctx);
+  const saved = JSON.parse(ctx.__written.data);
+  assert.deepEqual(saved, [
+    { id: 'A', value: 'local' },
+    { id: 'B', value: 'distant-seul' },
+    { id: 'C', value: 'local-seul' }
+  ]);
+  assert.deepEqual(JSON.parse(mem.get('samassa_test')), saved);
+});
+
+function appareilSync(liste) {
+  const mem = new Map([['samassa_clients', JSON.stringify(liste)]]);
+  const ctx = vm.createContext({
+    window:{addEventListener(){}},navigator:{onLine:true},
+    document:{readyState:'loading',addEventListener(){},getElementById:()=>null,createElement:()=>({}),head:{appendChild(){}}},
+    localStorage:{getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)},
+    console,setTimeout,clearTimeout,AbortSignal
+  });
+  const engine=vm.runInContext(lire('sync.js')+';SyncEngine',ctx);
+  engine.db={}; engine.online=true;
+  return {engine,mem};
+}
+
+test('sync : deux appareils ajoutent simultanément sans perdre de fiche',async()=>{
+  const a=appareilSync([{id:'A'}]), b=appareilSync([{id:'B'}]);
+  let version=1, remote=null, conflits=0;
+  for(const {engine} of [a,b]){
+    engine._restGet=async(k,s)=>{if(s)s.etag=version;return remote;};
+    engine._restPut=async(k,v,tag)=>{
+      if(tag!==version){conflits++;throw Object.assign(new Error('412'),{conflict:true});}
+      remote=v;version++;
+    };
+  }
+  await Promise.all([a.engine._push('samassa_clients'),b.engine._push('samassa_clients')]);
+  assert.equal(conflits,1);
+  await a.engine._mergeKey('samassa_clients');
+  for(const data of [remote.data,a.mem.get('samassa_clients'),b.mem.get('samassa_clients')])
+    assert.deepStrictEqual(JSON.parse(data).map(x=>x.id).sort(),['A','B']);
+});
+
+test('sync : un format inconnu ou des identifiants en double ne deviennent pas une liste vide',async()=>{
+  for(const value of [{theme:'dark'},[{id:'A'},{id:'A'}]]){
+    const {engine,mem}=appareilSync(value);
+    let writes=0;
+    engine._restGet=async()=>null; engine._restPut=async()=>writes++;
+    await engine._push('samassa_clients');
+    assert.equal(writes,0);assert.equal(mem.get('samassa_clients'),JSON.stringify(value));
+    assert.ok(engine._queue.includes('samassa_clients'));
+  }
+});
+
+test('sync : au démarrage, deux versions de la même fiche restent intactes',async()=>{
+  const {engine,mem}=appareilSync([{id:'A',v:1}]);
+  let writes=0;
+  engine._restGet=async()=>({data:[{id:'A',v:2}]});engine._restPut=async()=>writes++;
+  await engine._push('samassa_clients',0,true);
+  assert.equal(writes,0);assert.equal(JSON.parse(mem.get('samassa_clients'))[0].v,1);
+  assert.ok(engine._queue.includes('samassa_clients'));
+});
+
+test('sync : modifier une autre fiche ne doit pas écraser une modification distante',async()=>{
+  const {engine,mem}=appareilSync([{id:'A',v:1},{id:'B',v:2}]);
+  const previous=JSON.stringify([{id:'A',v:1},{id:'B',v:1}]);
+  let writes=0;
+  engine._restGet=async()=>({data:[{id:'A',v:3},{id:'B',v:1}]});
+  engine._restPut=async()=>writes++;
+  await engine._push('samassa_clients',0,false,previous);
+  assert.equal(writes,0);
+  assert.equal(JSON.parse(mem.get('samassa_clients'))[1].v,2);
+  assert.ok(engine._queue.includes('samassa_clients'));
+});
+
+test('sync : la modification locale passe si la version distante correspond à la précédente',async()=>{
+  const {engine}=appareilSync([{id:'A',v:2}]);
+  const previous=JSON.stringify([{id:'A',v:1}]);
+  let saved;
+  engine._restGet=async()=>({data:previous});
+  engine._restPut=async(k,v)=>{saved=v.data;};
+  await engine._push('samassa_clients',0,false,previous);
+  assert.equal(JSON.parse(saved)[0].v,2);
+});
