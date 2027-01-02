@@ -3,8 +3,9 @@
 (()=>{
   if(typeof SyncEngine==='undefined'||typeof SyncEngine._explain!=='function')return;
   const S=SyncEngine, cat='samassa_catalogue',rep='samassa_bons_reparation';
-  const labels={[cat]:'Catalogue',[rep]:'Bons de réparation'};
-  const fields={number:'Numéro',client:'Client',phone:'Téléphone',total:'Total',advance:'Avance',balance:'Solde',status:'Statut',historique:'Historique',returnDate:'Date de retour',date:'Date',notes:'Notes',device:'Appareil',technician:'Technicien',timestamp:'Création',services:'Services',exclus:'Articles exclus',nom:'Nom',tel:'Téléphone',adr:'Adresse',horaires:'Horaires',slogan:'Slogan',promo:'Promotion',warranty:'Garantie',diagnosis:'Diagnostic',work:'Travail',labor:'Main-d’œuvre',parts:'Pièces',restitue:'Restitué le',cloture:'Clôturé le'};
+  const receipts='samassa_recus';
+  const labels={[receipts]:'Reçus',[cat]:'Catalogue',[rep]:'Bons de réparation'};
+  const fields={statut:'Statut',mode:'Paiement',retrieved:'Carte récupérée',retrievedDate:'Date de retrait',rdvDate:'Rendez-vous',note:'Note',number:'Numéro',client:'Client',phone:'Téléphone',total:'Total',advance:'Avance',balance:'Solde',status:'Statut',historique:'Historique',returnDate:'Date de retour',date:'Date',notes:'Notes',device:'Appareil',technician:'Technicien',timestamp:'Création',services:'Services',exclus:'Articles exclus',nom:'Nom',tel:'Téléphone',adr:'Adresse',horaires:'Horaires',slogan:'Slogan',promo:'Promotion',warranty:'Garantie',diagnosis:'Diagnostic',work:'Travail',labor:'Main-d’œuvre',parts:'Pièces',restitue:'Restitué le',cloture:'Clôturé le'};
   const same=(a,b)=>S._canonical(a)===S._canonical(b);
   function plan(key,raw,remote){
     if(!raw||!remote||!Object.hasOwn(remote,'data'))throw Error('changed');
@@ -14,6 +15,32 @@
       if(!here||!there)throw Error('changed');
       if(!same(here,there))rows.push({label:'Catalogue complet',here,there});
       return {rows,build:()=>rows[0]?.choice==='local'?here:there};
+    }
+    if(key===receipts){
+      const lists=[raw,remote.data].map(data=>S._strictList(data,key));
+      const [local,cloud]=S._records(key,lists).map(pairs=>new Map(pairs));
+      let blocked=false;
+      for(const list of lists){
+        const ids=new Set();
+        for(const x of list){
+          const n=String(x.number??'').trim().toUpperCase();
+          if(!n||ids.has(n))blocked=true;
+          ids.add(n);
+        }
+      }
+      for(const [id,a] of local){
+        const b=cloud.get(id);
+        if(!b||same(a,b))continue;
+        if(!a.timestamp||a.timestamp!==b.timestamp||a.number!==b.number)blocked=true;
+        rows.push({label:'Reçu '+S._id(a),here:a,there:b,id,receipt:true});
+      }
+      return {rows,blocked,build(){
+        if(blocked||!rows.length||rows.some(r=>!r.choice))throw Error('ambiguous');
+        const result=new Map(cloud);
+        for(const [id,a] of local)if(!result.has(id))result.set(id,a);
+        for(const r of rows)result.set(r.id,r.choice==='local'?r.here:r.there);
+        return [...result.values()];
+      }};
     }
     if(key!==rep)throw Error('key');
     const here=S._strictList(raw,key),there=S._strictList(remote.data,key);
@@ -46,6 +73,7 @@
     });
   }
   function showValue(x){
+    if(typeof x==='boolean')return x?'Oui':'Non';
     if(x===undefined)return 'Non renseigné';
     if(x===null||x==='')return 'Vide';
     if(Array.isArray(x)&&x.length&&x.every(i=>i&&typeof i.n==='string'))
@@ -81,7 +109,7 @@
     if(!admin()||document.getElementById('version-dialog'))return;
     const uid=Auth.user.uid;
     const dlg=build('dialog',document.body,undefined);dlg.id='version-dialog';dlg.setAttribute('aria-label','Comparer les versions');
-    const head=build('header',dlg),title=build('strong',head,'Synchronisation · 10.4');
+    const head=build('header',dlg),title=build('strong',head,'Synchronisation · 10.5');
     const close=button(head,'Fermer',()=>dlg.close());
     const main=build('main',dlg);
     let busy=false;
@@ -91,7 +119,7 @@
     function reset(text){title.textContent=text;main.replaceChildren();dlg.scrollTop=0;}
     const say=txt=>build('p',main,txt);
     function menu(){
-      reset('Synchronisation · 10.4');
+      reset('Synchronisation · 10.5');
       const pending=[...new Set([...S._queue,...S._errors.keys()])];
       if(!pending.length)say('Aucune rubrique en attente.');
       for(const k of pending){
@@ -118,17 +146,17 @@
         if(same(row.here[k],row.there[k]))continue;
         const field=build('details',sec);field.open=true;
         build('summary',field,fields[k]||k);
-        for(const [name,v] of [['Ce téléphone',row.here[k]],['En ligne',row.there[k]]]){
+        for(const [name,v] of [[row.receipt?'Cet appareil':'Ce téléphone',row.here[k]],['En ligne',row.there[k]]]){
           build('small',field,name);build('pre',field,showValue(v));
         }
       }
       const raw=build('details',sec);build('summary',raw,'Voir les deux fiches complètes');
-      for(const [name,v] of [['Ce téléphone',row.here],['En ligne',row.there]]){
+      for(const [name,v] of [[row.receipt?'Cet appareil':'Ce téléphone',row.here],['En ligne',row.there]]){
         build('small',raw,name);build('pre',raw,JSON.stringify(v,null,2));
       }
       if(!live)return;
       const group=build('div',sec,undefined,'vc-options');
-      for(const [value,label] of [['local','Ce téléphone'],['cloud','En ligne']]){
+      for(const [value,label] of [['local',row.receipt?'Cet appareil':'Ce téléphone'],['cloud','En ligne']]){
         const n=button(group,label,()=>{
           row.choice=value;
           for(const b of group.children)b.setAttribute('aria-pressed',String(n===b));
@@ -144,16 +172,21 @@
         const p=plan(key,raw,remote);
         if(!dlg.open)return;
         reset(labels[key]);
+        if(p.blocked){
+          say('Lecture seule : numéro manquant ou réutilisé, ou création différente. Il peut s’agir de deux reçus distincts. Aucune version ne sera remplacée.');
+          for(const r of p.rows)show(main,r,false);
+          button(main,'Retour sans modifier',menu);return;
+        }
         if(!p.rows.length){say('Les différences ne sont plus présentes. Actualisez la page pour relancer la synchronisation.');button(main,'Retour',menu);return;}
         say('Choisis la version à utiliser pour chaque fiche. « En ligne » désigne la copie du magasin, pas forcément la plus récente. Les deux versions seront conservées sur cet appareil avant tout changement.');
-        say(key===cat?'Le choix concerne tout le catalogue.':'Les bons présents d’un seul côté sont conservés. La caisse ne sera pas modifiée.');
+        say(key===receipts?'Vérifie le montant et le statut avec le justificatif avant de choisir. Les reçus présents d’un seul côté seront conservés. Les mouvements de caisse ne seront pas modifiés.':key===cat?'Le choix concerne tout le catalogue.':'Les bons présents d’un seul côté sont conservés. La caisse ne sera pas modifiée.');
         const update=()=>{apply.disabled=!p.rows.every(r=>r.choice)};
         for(const r of p.rows)show(main,r,true,update);
         const apply=button(main,'Appliquer mes choix',async()=>{
           if(busy||!admin()||Auth.user.uid!==uid||!p.rows.every(r=>r.choice))return;
           const result=p.build(),data=JSON.stringify(result);
           const publish=!same(result,typeof remote.data==='string'?JSON.parse(remote.data):remote.data);
-          if(!confirm((publish?'La copie du magasin sera mise à jour.':'La copie en ligne restera intacte.')+' Les deux versions en conflit seront archivées sur ce téléphone. Confirmer ?'))return;
+          if(!confirm((publish?'La copie du magasin sera mise à jour.':'La copie en ligne restera intacte.')+' Les deux versions en conflit seront archivées sur cet appareil. Confirmer ?'))return;
           busy=true;close.disabled=true;main.inert=true;
           try{
             if(localStorage.getItem(key)!==raw)throw Error('changed');
