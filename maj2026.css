@@ -133,3 +133,17 @@
 @media screen and (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important }
 }
+/* Identité de l'espace de travail. Ne modifie pas les documents imprimés. */
+@media screen{
+body:has(.login-wrap){background:radial-gradient(ellipse at top right,#116364,transparent 53%),linear-gradient(135deg,#0c253b,#081927)}
+.login-wrap .card{border-radius:22px;box-shadow:0 18px 60px #03182645}
+.login-wrap .card-header,.form-panel .panel-header{background:linear-gradient(110deg,#0d2b45,#0d535b);color:white}
+.login-wrap .btn-login:not(:disabled),.form-panel .btn-primary{background:#006e6a;color:#fff;border-radius:11px}
+.login-wrap .field-wrap input,.form-panel .form-group :is(input:not([type=checkbox],[type=radio]),select,textarea){border-radius:10px}
+body:has(.form-panel)>.topbar{background:#0c293e;color:white}
+.form-panel{border-radius:17px;box-shadow:0 4px 18px #122c430a}
+.form-panel .form-group label{letter-spacing:.005em}
+.form-panel .form-grid>*{min-width:0}
+@media(max-width:560px){.form-panel .form-body{padding:14px}.form-panel .btn{min-height:44px}}
+@media(prefers-reduced-motion:reduce){.form-panel *,.login-wrap *{animation:none!important;transition:none!important}}
+}

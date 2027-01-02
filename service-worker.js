@@ -2,7 +2,7 @@
    SAMASSA TECHNOLOGIE — Service Worker PWA v4.6
    Tous les modules en cache (hors-ligne complet)
 ============================================================ */
-const CACHE_NAME  = 'samassa-pro-v10.6';
+const CACHE_NAME  = 'samassa-pro-v11.0';
 const CACHE_PAGES = 'samassa-pages-v8.1';
 
 const STATIC_ASSETS = [
@@ -18,7 +18,7 @@ const STATIC_ASSETS = [
   'devis.html','devis.js',
   'intervention.html','intervention.js',
   'clients.html','rapports.html','backup.html','settings.html','utilisateurs.html','journal.html','gestion.html',
-  'redacteur-ia-mali/index.html','redacteur-ia-mali/app.js','redacteur-ia-mali/modeles-ventes.js','redacteur-ia-mali/modeles-succession.js','redacteur-ia-mali/fonctions-plus.js','redacteur-ia-mali/style.css','redacteur-ia-mali/manifest.json','redacteur-ia-mali/icon-192.png','redacteur-ia-mali/icon-512.png','redacteur-ia-mali/logo.png','redacteur-ia-mali/sw.js',
+  'redacteur-ia-mali/ameliorations.js','redacteur-ia-mali/assistant-redaction.js','redacteur-ia-mali/redaction-libre.js','redacteur-ia-mali/index.html','redacteur-ia-mali/app.js','redacteur-ia-mali/modeles-ventes.js','redacteur-ia-mali/modeles-succession.js','redacteur-ia-mali/fonctions-plus.js','redacteur-ia-mali/style.css','redacteur-ia-mali/manifest.json','redacteur-ia-mali/icon-192.png','redacteur-ia-mali/icon-512.png','redacteur-ia-mali/logo.png','redacteur-ia-mali/sw.js',
   'style.css','mobile.css','dashboard-plus.js','auto-backup.js',
   'auth.js?v=firebase1','utils.js','export-pro.js','sync.js','analytics.js','analytics-dashboard.js',
   'firebase-config.js','ai-firebase.js','cloud-integration.js',
@@ -34,7 +34,7 @@ const STATIC_ASSETS = [
 // Seuls les fichiers statiques de l'application vont dans le cache.
 // Jamais de réponses API ni de liens de catalogue personnels.
 const files = new Map(STATIC_ASSETS.map(name=>[new URL(name,self.registration.scope).pathname,name]));
-const essential = ['index.html','auth.js?v=firebase1','login.html','sync.js','accueil.js','accueil.css','maj2026.css','finance-pilotage.js','coffre.js'];
+const essential = ['maj2026.js','versions.js','index.html','auth.js?v=firebase1','login.html','sync.js','accueil.js','accueil.css','maj2026.css','finance-pilotage.js','coffre.js'];
 self.addEventListener('install', event => {
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE_NAME);
@@ -68,7 +68,7 @@ self.addEventListener('fetch', event=>{
   event.respondWith((async()=>{
     const cache=await caches.open(CACHE_NAME);
     const cached=await cache.match(name);
-    const critical=name==='sync.js'||name==='recu.js';
+    const critical=name.startsWith('auth.js')||name==='sync.js'||name==='recu.js';
     if(!page && cached && !critical)return cached;
     try {
       const response=await fetch(req,critical?{cache:'no-cache'}:{});

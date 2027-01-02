@@ -14,7 +14,7 @@
         var ok = !mots.length || mots.every(function (m) { return nrm(a.dataset.k + ' ' + a.textContent).indexOf(m) >= 0; });
         if (ok) a.removeAttribute('data-filtre'); else a.setAttribute('data-filtre', '1');
         a.style.display = ok ? (a.dataset.cache === '1' ? 'none' : '') : 'none';
-        if (ok && a.dataset.cache !== '1') n++;
+        if (ok && !a.hidden && a.dataset.cache !== '1') n++;
       });
       var cn = c.querySelector('.cat-n'); if (cn) cn.textContent = n;
       c.style.display = n ? '' : 'none'; total += n;

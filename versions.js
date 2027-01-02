@@ -122,7 +122,7 @@
     if(!admin()||document.getElementById('version-dialog'))return;
     const uid=Auth.user.uid;
     const dlg=build('dialog',document.body,undefined);dlg.id='version-dialog';dlg.setAttribute('aria-label','Comparer les versions');
-    const head=build('header',dlg),title=build('strong',head,'Synchronisation · 10.6');
+    const head=build('header',dlg),title=build('strong',head,'Synchronisation · 11.0');
     const close=button(head,'Fermer',()=>dlg.close());
     const main=build('main',dlg);
     let busy=false;
@@ -132,7 +132,7 @@
     function reset(text){title.textContent=text;main.replaceChildren();dlg.scrollTop=0;}
     const say=txt=>build('p',main,txt);
     function menu(){
-      reset('Synchronisation · 10.6');
+      reset('Synchronisation · 11.0');
       const pending=[...new Set([...S._queue,...S._errors.keys()])];
       if(!pending.length)say('Aucune rubrique en attente.');
       for(const k of pending){

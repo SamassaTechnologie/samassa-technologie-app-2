@@ -119,3 +119,44 @@
   new MutationObserver(refresh).observe(status,{attributes:true,childList:true,subtree:true,characterData:true});refresh();
   const out=byId('logout-btn');if(out){out.title='Se déconnecter';out.setAttribute('aria-label',out.title)}
 })();
+
+// Pictogrammes locaux : aucune police ni connexion requise.
+(()=>{
+ const paths={
+ home:'M3 10 12 3l9 7v11h-7v-7h-4v7H3Z',
+ cash:'M21 8H5a2 2 0 0 1 0-4h13v4M3 6v12a2 2 0 0 0 2 2h16V8m0 4h-5v4h5',
+ date:'M4 5h16v16H4zM8 3v4m8-4v4M4 10h16m-11 5 2 2 4-4',
+ folder:'M3 5h7l2 3h9v12H3zM3 11h18',
+ scan:'M3 8V3h5m8 0h5v5m0 8v5h-5M8 21H3v-5m0-4h18M8 8h8m-8 8h8',
+ doc:'M5 3h10l4 4v14H5zM14 3v5h5m-11 5h8m-8 4h5',
+ sale:'M4 8h16l1 13H3zM9 10V6a3 3 0 1 1 6 0v4',
+ receipt:'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 8h6m-6 4h4',
+ pc:'M3 4h18v13H3zM12 17v4m-5 0h10',
+ photo:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ stock:'M3 7 12 2l9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
+ people:'M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 20a8 7 0 0 1 16 0M18 5q6 3 0 6m1 3q3 1 3 5',
+ chart:'M3 3v18h18M7 16v-4m5 4V8m5 8V5',
+ tool:'M14 4a5 5 0 0 0-2 6L3 19l2 2 9-9a5 5 0 0 0 7-6l-4 3-3-2 2-4z',
+ spark:'M10 3q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9ZM19 2v6m-3-3h6',
+ save:'M5 18a4 4 0 0 1 0-8 7 7 0 0 1 14 0 4 4 0 0 1 0 8M12 21V11m-4 4 4-4 4 4',
+ bell:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0',
+ exit:'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
+ sliders:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zm6 10h4v4h-4z'
+ };
+ function icon(n,k){
+   if(!n)return;
+   const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+   for(const [a,v] of Object.entries({viewBox:'0 0 24 24',width:20,height:20,fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(a,v);
+   const p=document.createElementNS(svg.namespaceURI,'path');p.setAttribute('d',paths[k]);svg.append(p);
+   for(const t of [...n.childNodes])if(t.nodeType===3)t.remove();
+   n.prepend(svg);
+ }
+ const kinds={dashboard:'home',mouvements:'cash',retraits:'date',historique:'folder',recu_photo:'photo','photo-identite':'photo',recu_vente:'sale',recu_cyber:'pc',recu:'receipt',clients:'people',utilisateurs:'people',employes:'people',stock:'stock',inventaire:'stock',commandes:'sale',assistant:'spark','redacteur-ia-mali/index':'spark',analytics:'chart',rentabilite:'chart',rapports:'chart',compta:'chart',scanner:'scan',iloveapi:'scan',backup:'save',postes:'pc',parc:'pc',bon_reparation:'tool',suivi_reparations:'tool',settings:'sliders',gestion:'sliders'};
+ document.querySelectorAll('.sb-item-icon,.cat .qa-icon,.bn-icon').forEach(n=>{
+   const a=n.parentElement,key=(a.id||'').replace(/^(sb|bn)-/,'')||a.getAttribute('onclick')?.match(/showTab\('([^']+)/)?.[1]||a.getAttribute('href')?.split('.html')[0];
+   icon(n,kinds[key]||(/PDF/.test(a.textContent)?'scan':'doc'));
+ });
+ icon(document.querySelector('.tb-icon-btn'),'bell');
+ const logout=()=>{const n=document.getElementById('logout-btn');if(n&&!n.querySelector('svg')){icon(n,'exit');n.title='Se déconnecter';n.setAttribute('aria-label',n.title);}};
+ logout();new MutationObserver(logout).observe(document.querySelector('.topbar'),{childList:true});
+})();
