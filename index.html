@@ -1459,7 +1459,7 @@ function confirmBulkRetraits(){
   toast(`✅ ${selected.length} récupération(s) confirmée(s).`,'success');
   renderRetraits();loadStats();loadDashboard();
 }
-function sendBulkRdvSMS(){const nums=[...document.querySelectorAll('.pending-check:checked')].map(c=>c.dataset.rdvNumber);if(!nums.length){toast('Sélectionnez au moins un client.','error');return;}const records=getData('samassa_recus').filter(r=>nums.includes(r.number)&&r.phone);if(!records.length){toast('Aucun téléphone valide dans la sélection.','error');return;}records.forEach((r,i)=>setTimeout(()=>{const p=r.phone.replace(/\s/g,'');const msg=`SAMASSA TECHNOLOGIE - Bonjour ${r.client}, votre carte/document (Reçu ${r.number}) est prêt(e) à récupérer. Tel: 77291931 / 62970630`;window.open('sms:'+p+'?body='+encodeURIComponent(msg),'_blank');},i*350));toast(`${records.length} SMS préparé(s) dans votre messagerie.`,'success');}
+function sendBulkRdvSMS(){const nums=[...document.querySelectorAll('.pending-check:checked')].map(c=>c.dataset.rdvNumber);if(!nums.length){toast('Sélectionnez au moins un client.','error');return;}const allReceipts=getData('samassa_recus');if(nums.some(n=>allReceipts.filter(r=>r.number===n).length!==1)){toast('Numéro de reçu ambigu. Vérifiez le destinataire individuellement.','error');return;}const records=allReceipts.filter(r=>nums.includes(r.number)&&r.phone);if(!records.length){toast('Aucun téléphone valide dans la sélection.','error');return;}records.forEach((r,i)=>setTimeout(()=>{const p=r.phone.replace(/\s/g,'');const msg=`SAMASSA TECHNOLOGIE - Bonjour ${r.client}, votre carte/document (Reçu ${r.number}) est prêt(e) à récupérer. Tel: 77291931 / 62970630`;window.open('sms:'+p+'?body='+encodeURIComponent(msg),'_blank');},i*350));toast(`${records.length} SMS préparé(s) dans votre messagerie.`,'success');}
 function confirmRetrait(num,client,phone,nina){
   if(!confirm('Confirmer la récupération de la carte de '+client+' ?'))return;
   const h=new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
@@ -1534,7 +1534,7 @@ document.addEventListener('samassa:sync',()=>{
   if($('tab-retraits')?.classList.contains('active'))renderRetraits();
 });
 </script>
-<script src="versions.js?v=105" defer></script>
+<script src="versions.js?v=106" defer></script>
 <script src="accueil.js?v=1" defer></script>
 <script src="finance-pilotage.js?v=1" defer></script>
 <script src="coffre.js?v=2" defer></script>

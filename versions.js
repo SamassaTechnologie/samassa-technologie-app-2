@@ -24,22 +24,35 @@
         const ids=new Set();
         for(const x of list){
           const n=String(x.number??'').trim().toUpperCase();
-          if(!n||ids.has(n))blocked=true;
-          ids.add(n);
+          const identity=JSON.stringify([n,x.timestamp||null]);
+          if(!n||ids.has(identity)||(!x.timestamp&&list.some(y=>y!==x&&y.number===x.number)))blocked=true;
+          ids.add(identity);
         }
       }
       for(const [id,a] of local){
         const b=cloud.get(id);
         if(!b||same(a,b))continue;
-        if(!a.timestamp||a.timestamp!==b.timestamp||a.number!==b.number)blocked=true;
-        rows.push({label:'Reçu '+S._id(a),here:a,there:b,id,receipt:true});
+        const different=(x,y)=>typeof x==='string'&&typeof y==='string'&&x.trim()&&y.trim()&&x.trim().toLowerCase()!==y.trim().toLowerCase();
+        const separate=!!(a.number===b.number&&different(a.timestamp,b.timestamp)&&
+          different(a.date,b.date)&&different(a.client,b.client)&&
+          (different(a.nina,b.nina)||different(a.phone,b.phone))&&
+          lists.every(list=>list.filter(x=>x.number===a.number).length===1));
+        if(!separate&&(!a.timestamp||a.timestamp!==b.timestamp||a.number!==b.number||
+          different(a.client,b.client)||different(a.nina,b.nina)))blocked=true;
+        rows.push({label:'Reçu '+S._id(a),here:a,there:b,id,receipt:true,separate});
       }
       return {rows,blocked,build(){
         if(blocked||!rows.length||rows.some(r=>!r.choice))throw Error('ambiguous');
         const result=new Map(cloud);
         for(const [id,a] of local)if(!result.has(id))result.set(id,a);
-        for(const r of rows)result.set(r.id,r.choice==='local'?r.here:r.there);
-        return [...result.values()];
+        const extra=[];
+        for(const r of rows){
+          if(r.separate){
+            if(r.choice!=='both')throw Error('distinct');
+            extra.push(r.here);
+          }else result.set(r.id,r.choice==='local'?r.here:r.there);
+        }
+        return [...result.values(),...extra];
       }};
     }
     if(key!==rep)throw Error('key');
@@ -109,7 +122,7 @@
     if(!admin()||document.getElementById('version-dialog'))return;
     const uid=Auth.user.uid;
     const dlg=build('dialog',document.body,undefined);dlg.id='version-dialog';dlg.setAttribute('aria-label','Comparer les versions');
-    const head=build('header',dlg),title=build('strong',head,'Synchronisation · 10.5');
+    const head=build('header',dlg),title=build('strong',head,'Synchronisation · 10.6');
     const close=button(head,'Fermer',()=>dlg.close());
     const main=build('main',dlg);
     let busy=false;
@@ -119,7 +132,7 @@
     function reset(text){title.textContent=text;main.replaceChildren();dlg.scrollTop=0;}
     const say=txt=>build('p',main,txt);
     function menu(){
-      reset('Synchronisation · 10.5');
+      reset('Synchronisation · 10.6');
       const pending=[...new Set([...S._queue,...S._errors.keys()])];
       if(!pending.length)say('Aucune rubrique en attente.');
       for(const k of pending){
@@ -144,17 +157,27 @@
       const sec=build('section',parent);build('h3',sec,row.label);
       for(const k of new Set([...Object.keys(row.here),...Object.keys(row.there)])){
         if(same(row.here[k],row.there[k]))continue;
+        if(row.receipt&&['client','phone','nina','note'].includes(k))continue;
         const field=build('details',sec);field.open=true;
         build('summary',field,fields[k]||k);
         for(const [name,v] of [[row.receipt?'Cet appareil':'Ce téléphone',row.here[k]],['En ligne',row.there[k]]]){
           build('small',field,name);build('pre',field,showValue(v));
         }
       }
+      if(row.receipt)build('small',sec,'Coordonnées et identité masquées ici. Les fiches complètes sont confidentielles.');
       const raw=build('details',sec);build('summary',raw,'Voir les deux fiches complètes');
       for(const [name,v] of [[row.receipt?'Cet appareil':'Ce téléphone',row.here],['En ligne',row.there]]){
         build('small',raw,name);build('pre',raw,JSON.stringify(v,null,2));
       }
       if(!live)return;
+      if(row.separate){
+        build('p',sec,'Deux clients et deux dates différents. Les deux originaux garderont leur numéro. Vérifie les fiches avant de confirmer.');
+        const keep=button(sec,'Conserver les deux',()=>{
+          row.choice=row.choice?null:'both';
+          keep.setAttribute('aria-pressed',String(!!row.choice));changed();
+        });keep.setAttribute('aria-pressed','false');
+        return;
+      }
       const group=build('div',sec,undefined,'vc-options');
       for(const [value,label] of [['local',row.receipt?'Cet appareil':'Ce téléphone'],['cloud','En ligne']]){
         const n=button(group,label,()=>{

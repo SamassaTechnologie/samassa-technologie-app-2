@@ -547,6 +547,7 @@ Tel: 77291931 / 62970630`;
 ══════════════════════════════════════════════════════════ */
 function confirmCardRetrieval(recuNum) {
   const list = JSON.parse(localStorage.getItem('samassa_recus') || '[]');
+  if(list.filter(r=>r.number===recuNum).length>1){ST.toast('Numéro partagé : vérifiez les deux fiches avant le retrait.','error');return;}
   const idx  = list.findIndex(r => r.number === recuNum);
   if (idx === -1) return;
 
@@ -641,6 +642,7 @@ function sendBulkRdvSMS(){
   const nums=[...document.querySelectorAll('.pending-check:checked')].map(c=>c.dataset.rdvNumber);
   if(!nums.length){ST.toast('Sélectionnez au moins un client.','error');return;}
   const list=JSON.parse(localStorage.getItem('samassa_recus')||'[]');
+  if(nums.some(n=>list.filter(r=>r.number===n).length!==1)){ST.toast('Numéro partagé : vérifiez le destinataire individuellement.','error');return;}
   const records=list.filter(r=>nums.includes(r.number)&&r.phone);
   if(!records.length){ST.toast('Aucun téléphone valide dans la sélection.','error');return;}
   const openMessage=(rec)=>{const phone=rec.phone.replace(/\s/g,'');const msg=`SAMASSA TECHNOLOGIE - Bonjour ${rec.client}, votre carte/document (Reçu ${rec.number}) est prêt(e) à récupérer. Tel: 77291931 / 62970630`;window.open('sms:'+phone+'?body='+encodeURIComponent(msg),'_blank');};
