@@ -1,42 +1,45 @@
-/* ===== Service worker : fonctionnement 100 % hors ligne =====
-   - À l'installation : met en cache l'application + les 2 bibliothèques (docx.js, FileSaver).
-   - Ensuite : tout est servi depuis le cache, sans internet.
-   Changez VERSION à chaque modification des fichiers pour forcer la mise à jour. */
-const VERSION = 'redacteur-mali-v20';
-const LOCAL = ['./', 'index.html', 'style.css', 'app.js?v=5', 'modeles-ventes.js', 'modeles-succession.js', 'fonctions-plus.js', 'ameliorations.js', 'assistant-redaction.js?v=1', 'redaction-libre.js?v=1', '../firebase-config.js', '../auth.js?v=firebase1', '../analytics.js?v=1', 'manifest.json', 'logo.png', 'icon-192.png', 'icon-512.png'];
-const CDN = [];   // plus aucune dépendance externe
+/* Rédacteur Mali : isoler le cache des ressources statiques du sous-module. */
+const VERSION = 'redacteur-mali-v21';
+const LOCAL = ['./', 'index.html', 'style.css', 'app.js?v=5', 'modeles-ventes.js', 'modeles-succession.js', 'fonctions-plus.js', 'ameliorations.js', 'assistant-redaction.js?v=1', 'redaction-libre.js?v=1', '../firebase-config.js', '../auth.js?v=firebase1', '../analytics.js?v=1', '../impression-mobile.js?v=1', 'manifest.json', 'logo.png', 'icon-192.png', 'icon-512.png'];
+const assets = new Map(LOCAL.map(name=>{
+  const url = new URL(name, self.registration.scope);
+  return [url.pathname, url.href];
+}));
 
-self.addEventListener('install', e => {
-  e.waitUntil((async () => {
-    const c = await caches.open(VERSION);
-    await c.addAll(LOCAL);
-    for (const u of CDN) { try { const r = await fetch(u, {mode: 'cors'}); if (r.ok) await c.put(u, r); } catch (_) {} }
-    self.skipWaiting();
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(VERSION);
+    await cache.addAll([...assets.values()].map(url=>new Request(url,{cache:'reload'})));
+    await self.skipWaiting();
   })());
 });
 
-self.addEventListener('activate', e => {
-  e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k); // supprime les anciennes versions
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names.filter(k=>/^redacteur-mali-v[\d.]+$/.test(k) && k!==VERSION).map(k=>caches.delete(k)));
     await self.clients.claim();
   })());
 });
 
-self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
-  const u = new URL(e.request.url);
-  if (u.pathname.startsWith('/api/')) return;   // ne jamais mettre en cache l'API
-  e.respondWith((async () => {
-    const cache = await caches.open(VERSION);
-    const hit = await cache.match(e.request, {ignoreSearch: true});
-    if (hit) return hit;                                   // 1) cache d'abord
+self.addEventListener('fetch', event => {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method!=='GET'||url.origin!==self.location.origin||request.headers.has('authorization')||request.headers.has('range')) return;
+  const key=assets.get(url.pathname);
+  if (!key || [...url.searchParams.keys()].some(q=>q!=='v')) return;
+  event.respondWith((async () => {
+    const cache=await caches.open(VERSION);
     try {
-      const r = await fetch(e.request);                    // 2) sinon réseau, puis on mémorise
-      if (r.ok && (r.type === 'basic' || r.type === 'cors')) cache.put(e.request, r.clone());
-      return r;
-    } catch (_) {
-      if (e.request.mode === 'navigate') return cache.match('index.html'); // 3) hors ligne : page d'accueil
-      return new Response('', {status: 504});
+      const response=await fetch(request,{cache:'no-cache'});
+      if(response.ok && !response.redirected && !/no-store|private/i.test(response.headers.get('Cache-Control')||'')){
+        try {await cache.put(key,response.clone());} catch { /* Pas de place : conserver la réponse réseau. */ }
+      }
+      return response;
+    } catch (error) {
+      const cached=await cache.match(key);
+      if(cached)return cached;
+      throw error;
     }
   })());
 });

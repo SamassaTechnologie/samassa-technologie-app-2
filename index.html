@@ -429,8 +429,8 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
 </style>
 <link rel="stylesheet" href="theme-dark.css?v=2">
 <script src="theme.js?v=3"></script>
-<link rel="stylesheet" href="maj2026.css?v=3">
-<link rel="stylesheet" href="accueil.css?v=1">
+<link rel="stylesheet" href="maj2026.css?v=11">
+<link rel="stylesheet" href="accueil.css?v=11">
 </head>
 <body>
 <div class="app-splash" id="app-splash" aria-label="SAMASSA TECHNOLOGIE">
@@ -445,7 +445,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
     <div class="sb-brand">
       <div class="sb-brand-name">SAMASSA TECH.</div>
       <div class="sb-brand-sub">Tout pour l'informatique</div>
-      <span class="sb-badge">Suite Pro v3.2</span>
+      <span class="sb-badge">Espace pro</span>
     </div>
   </div>
 
@@ -601,6 +601,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
     <a href="gestion.html" class="sb-item">
       <span class="sb-item-icon">🧭</span><span class="sb-item-label">Gestion avancée</span>
     </a>
+    <a hidden href="settings.html" class="sb-item"><span class="sb-item-icon">⚙️</span><span class="sb-item-label">Paramètres</span></a>
     <a href="backup.html" class="sb-item">
       <span class="sb-item-icon">💾</span>
       <span class="sb-item-label">Sauvegarde &amp; restauration</span>
@@ -634,7 +635,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
 
 <!-- ═══════════════ TOPBAR ═══════════════ -->
 <div class="topbar">
-  <div class="tb-title" id="tb-title">Tableau de bord</div>
+  <div class="tb-title" id="tb-title">Espace de travail</div>
   <div class="tb-search" role="search">
     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9" fill="none"><path d="M19 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 5 6"/></svg>
     <input type="search" id="search-input" placeholder="Rechercher…" aria-label="Rechercher un outil, un client ou un document" aria-controls="search-results" aria-expanded="false" role="combobox" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -662,7 +663,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
 
   <!-- Welcome banner -->
   <div class="welcome-banner">
-    <div class="wb-text">
+    <div class="wb-text"><div class="st-brand">SAMASSA TECHNOLOGIE</div>
       <div class="wb-greeting" id="wb-greeting">Tableau de bord</div>
       <div class="wb-sub"><span id="wb-date">Aujourd’hui</span></div>
     </div>
@@ -837,6 +838,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
       <a href="compta.html" class="qa" data-k="comptabilité bilan tva recettes dépenses résultat excel csv"><div class="qa-icon" style="background:#ECFDF5">📒</div><div class="qa-label">Comptabilité</div></a>
       <a href="employes.html" class="qa" data-k="employés paie salaires avances primes absences bulletin personnel"><div class="qa-icon" style="background:#F1F5F9">👷</div><div class="qa-label">Employés & paie</div></a>
       <a href="gestion.html" class="qa" data-k="gestion avancée paramètres avancés"><div class="qa-icon" style="background:#EEF2FF">🧭</div><div class="qa-label">Gestion avancée</div></a>
+      <a hidden href="settings.html" class="qa" data-k="paramètres réglages entreprise compte mot de passe"><div class="qa-icon">⚙️</div><div class="qa-label">Paramètres</div></a>
       <a href="backup.html" class="qa" data-k="sauvegardes sauvegarde restauration export"><div class="qa-icon" style="background:#ECFDF5">💾</div><div class="qa-label">Sauvegardes</div></a>
       <a href="utilisateurs.html" class="qa" data-k="utilisateurs & rôles comptes droits"><div class="qa-icon" style="background:#EEF2FF">👥</div><div class="qa-label">Utilisateurs &amp; rôles</div></a>
       <a href="journal.html" class="qa" data-k="journal d'activité historique actions"><div class="qa-icon" style="background:#F1F5F9">🧾</div><div class="qa-label">Journal d'activité</div></a>
@@ -1071,7 +1073,7 @@ input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,13
 <script src="esc.js"></script>
 <script src="auth.js?v=firebase1"></script>
 <script src="firebase-config.js"></script>
-<script src="sync.js?v=104"></script>
+<script src="sync.js?v=110"></script>
 
 <script>
 setTimeout(()=>document.getElementById('app-splash')?.classList.add('hide'),1400);
@@ -1083,7 +1085,7 @@ function today()   { return new Date().toISOString().split('T')[0]; }
 function fmtDate(s){ try{return new Date(s).toLocaleDateString('fr-FR',{day:'2-digit',month:'short',year:'numeric'})}catch{return s||'—'}}
 function getData(k){ try{return JSON.parse(localStorage.getItem(k)||'[]')}catch{return[]}}
 const TABS = ['dashboard','mouvements','retraits','historique'];
-const TAB_TITLES = {dashboard:'Tableau de bord',mouvements:'Mouvements de caisse',retraits:'Récupérations',historique:'Historique'};
+const TAB_TITLES = {dashboard:'Espace de travail',mouvements:'Mouvements de caisse',retraits:'Récupérations',historique:'Historique'};
 
 /* ══ NAVIGATION ══ */
 function showTab(id) {
@@ -1136,7 +1138,7 @@ function buildChart() {
       if(md!==ds)return false;
       return filter==='entrees'?m.type==='entree':true;
     });
-    values.push(items.reduce((s,m)=>s+(m.amount||m.montant||0),0));
+    values.push(items.reduce((s,m)=>s+Number(m.amount??m.montant??0),0));
   }
   const hasData=values.some(v=>v>0);
   $('chart-empty').style.display=hasData?'none':'flex';
@@ -1209,7 +1211,7 @@ function buildTopServices() {
 /* ══ PM BREAKDOWN ══ */
 function buildPM() {
   const mvs=getData('samassa_mouvements').filter(m=>m.type==='entree');
-  const tot=mvs.reduce((s,m)=>s+(m.amount||m.montant||0),0)||1;
+  const tot=mvs.reduce((s,m)=>s+Number(m.amount??m.montant??0),0)||1;
   const modes=[
     {name:'Wave',        src:'logo-wave.png',          color:'#0891B2'},
     {name:'Orange Money',src:'logo-orange-money.jpg',  color:'#EA580C'},
@@ -1317,14 +1319,14 @@ function loadStats() {
   if(trEl){trEl.textContent=todayR.length>0?`+${todayR.length} aujourd'hui`:'Reçus';trEl.className=`kpi-trend ${todayR.length>0?'tr-up':'tr-neu'}`;}
 
   /* Solde */
-  const entrees=mouvements.filter(m=>m.type==='entree').reduce((s,m)=>s+(m.amount||m.montant||0),0);
-  const sorties=mouvements.filter(m=>m.type==='sortie').reduce((s,m)=>s+(m.amount||m.montant||0),0);
+  const entrees=mouvements.filter(m=>m.type==='entree').reduce((s,m)=>s+Number(m.amount??m.montant??0),0);
+  const sorties=mouvements.filter(m=>m.type==='sortie').reduce((s,m)=>s+Number(m.amount??m.montant??0),0);
   const solde=entrees-sorties;
   const se=$('kpi-solde');
   if(se){se.textContent=fmtK(Math.abs(solde))+' F';se.style.color=solde>=0?'var(--green)':'var(--red)';}
   const stel=$('kpi-solde-trend');
   if(stel){stel.textContent=solde>=0?'✓ Positif':'⚠ Négatif';stel.className=`kpi-trend ${solde>=0?'tr-up':'tr-down'}`;}
-  setTimeout(()=>drawSpark('spark-solde',[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const ds=d.toISOString().split('T')[0];return mouvements.filter(m=>m.type==='entree'&&(m.timestamp||'').startsWith(ds)).reduce((s,m)=>s+(m.amount||m.montant||0),0);}), '#16A34A'),50);
+  setTimeout(()=>drawSpark('spark-solde',[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-(6-i));const ds=d.toISOString().split('T')[0];return mouvements.filter(m=>m.type==='entree'&&(m.timestamp||'').startsWith(ds)).reduce((s,m)=>s+Number(m.amount??m.montant??0),0);}), '#16A34A'),50);
 
   /* RDV */
   const retrieved=new Set(retraits.map(r=>r.recuNumber));
@@ -1397,10 +1399,10 @@ function renderMouvements(){
   let list=getData('samassa_mouvements');
   const ft=$('flt-type')?.value||'',fp=$('flt-pm')?.value||'',fs=($('flt-search')?.value||'').toLowerCase();
   if(ft)list=list.filter(m=>m.type===ft);if(fp)list=list.filter(m=>m.pm===fp);
-  if(fs)list=list.filter(m=>m.desc.toLowerCase().includes(fs)||m.cat.toLowerCase().includes(fs));
+  if(fs)list=list.filter(m=>String(m.desc??'').toLowerCase().includes(fs)||String(m.cat??'').toLowerCase().includes(fs));
   list.sort((a,b)=>new Date(b.date)-new Date(a.date));
-  const e=list.filter(m=>m.type==='entree').reduce((s,m)=>s+(m.amount||m.montant||0),0);
-  const s=list.filter(m=>m.type==='sortie').reduce((s,m)=>s+(m.amount||m.montant||0),0);
+  const e=list.filter(m=>m.type==='entree').reduce((s,m)=>s+Number(m.amount??m.montant??0),0);
+  const s=list.filter(m=>m.type==='sortie').reduce((s,m)=>s+Number(m.amount??m.montant??0),0);
   const n=e-s;
   const sc=$('sc-row');
   if(sc)sc.innerHTML=`<div class="sc sc-in"><div class="sc-lbl">📈 Entrées</div><div class="sc-val">+${fmtNum(e)} F</div></div><div class="sc sc-out"><div class="sc-lbl">📉 Sorties</div><div class="sc-val">-${fmtNum(s)} F</div></div><div class="sc sc-net"><div class="sc-lbl">💼 Net</div><div class="sc-val">${n>=0?'+':''}${fmtNum(n)} F</div></div>`;
@@ -1534,16 +1536,16 @@ document.addEventListener('samassa:sync',()=>{
   if($('tab-retraits')?.classList.contains('active'))renderRetraits();
 });
 </script>
-<script src="versions.js?v=106" defer></script>
-<script src="accueil.js?v=1" defer></script>
-<script src="finance-pilotage.js?v=1" defer></script>
+<script src="versions.js?v=110" defer></script>
+<script src="accueil.js?v=11" defer></script>
+<script src="finance-pilotage.js?v=11" defer></script>
 <script src="coffre.js?v=2" defer></script>
 <script src="dashboard-plus.js?v=1"></script>
-<script src="dash-categories.js?v=1"></script>
+<script src="dash-categories.js?v=11"></script>
 <script src="sections-tabs.js?v=1"></script>
 <script src="auto-backup.js?v=1"></script>
 <script src="rappels-jour.js?v=1" defer></script>
 <script src="app-moderne.js?v=1" defer></script>
-<script src="maj2026.js?v=3" defer></script>
+<script src="maj2026.js?v=11" defer></script>
 </body>
 </html>

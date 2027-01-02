@@ -30,3 +30,18 @@ test('pilotage : dates sans activité et solde négatif',()=>{
   assert.equal(r.net,-150);
   assert.deepEqual(r.points.map(x=>x.sortie),[0,150,0]);
 });
+
+test('pilotage : les lignes affichées correspondent exactement au total de la période',()=>{
+  const rows=[];
+  const data=[
+    {id:1,date:'2027-01-03',type:'entree',amount:'12000'},
+    {id:1,date:'2027-01-03',type:'entree',amount:12000},
+    {id:2,date:'2027-01-01',type:'sortie',montant:1500},
+    {id:3,date:'2026-12-27',type:'sortie',amount:9000},
+    {id:4,date:'2027-01-01',type:'sortie',amount:'abc'}
+  ];
+  const r=bilan(semaine,data,[],[],(m,d,v)=>rows.push([m.id,d,v]));
+  assert.deepEqual(rows,[[1,'2027-01-03',12000],[2,'2027-01-01',1500]]);
+  assert.equal(r.n,rows.length);
+  assert.equal(r.net,10500);
+});

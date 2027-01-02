@@ -104,7 +104,7 @@ padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 
 .toggle-pw:focus-visible,.btn-login:focus-visible{outline:3px solid #0070C0;outline-offset:2px}
 @media(max-height:530px),(max-width:360px){.card-body{padding:16px}.card-header{padding:16px}.card-logo{width:44px;height:44px}}
 </style>
-<link rel="stylesheet" href="maj2026.css?v=3">
+<link rel="stylesheet" href="maj2026.css?v=11">
 </head>
 <body>
 <div class="app-splash" id="app-splash"><div class="app-splash-inner"><img src="logo.png" alt="Logo SAMASSA TECHNOLOGIE" class="app-splash-logo"><div class="app-splash-name">SAMASSA TECHNOLOGIE</div><div class="app-splash-tag">Tout pour l’informatique</div><div class="app-splash-line"></div></div></div>
@@ -152,7 +152,7 @@ padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 
       </div>
 
       <button class="btn-login" id="btn-login" onclick="doLogin()">
-        🚀 Se connecter
+        Se connecter
       </button>
     </div>
 
@@ -164,8 +164,8 @@ padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 
   </div>
 
   <div class="login-meta">
-    <div class="version-badge">⚡ Suite Pro v3.2</div>
-    <div style="margin-top:8px">40 modèles · Wave & Orange Money · QR Scanner</div>
+    <div class="version-badge">Suite Pro</div>
+    <div style="margin-top:8px">Documents · Caisse · Atelier</div>
     <div class="modules-row">
       <span class="mod-chip">🧾 Reçus</span>
       <span class="mod-chip">📄 Factures</span>
@@ -177,7 +177,7 @@ padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 
 
 </div>
 
-<script>setTimeout(()=>document.getElementById('app-splash')?.classList.add('hide'),1400);</script>
+<script>setTimeout(()=>document.getElementById('app-splash')?.classList.add('hide'),650);</script>
 <script src="firebase-config.js?v=47fb1f9"></script><script src="auth.js?v=firebase1"></script>
 <script>
 function togglePw(btn) {
@@ -209,7 +209,9 @@ async function doLogin() {
       let target='index.html';
       try {
         const url=new URL(localStorage.getItem('_samassa_login_target')||'index.html',location.href);
-        if(url.origin===location.origin && /^\/[a-z0-9_-]+\.html$/i.test(url.pathname) && !url.pathname.endsWith('/login.html'))target=url.pathname+url.search+url.hash;
+        const writer = ['/redacteur-ia-mali/index.html','/redacteur-ia-mali/'].includes(url.pathname);
+        const page = /^\/[a-z0-9_-]+\.html$/i.test(url.pathname) && !/\/login\.html$/i.test(url.pathname);
+        if(url.origin===location.origin && (writer || page))target=url.pathname+url.search+url.hash;
       } catch { /* Retour à l’accueil */ }
       localStorage.setItem('_samassa_admin_email', email);
       localStorage.removeItem('_samassa_login_target');
@@ -218,7 +220,7 @@ async function doLogin() {
       msg.textContent = Auth.lastError || 'Mot de passe incorrect. Réessayez.';
       err.style.display = 'flex';
       btn.disabled = false;
-      btn.textContent = '🚀 Se connecter';
+      btn.textContent = 'Se connecter';
       document.getElementById('password').value = '';
       document.getElementById('password').focus();
     }

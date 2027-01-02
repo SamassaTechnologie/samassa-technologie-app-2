@@ -23,7 +23,7 @@
     }
     return {debut:jour(debut),fin:jour(fin>d?d:fin),mode};
   }
-  function bilan(p,caisse,articles,ventes) {
+  function bilan(p,caisse,articles,ventes,onMovement) {
     const inclus=d=>d>=p.debut && d<=p.fin;
     const points=new Map(), cle=d=>p.mode==='an'?d.slice(0,7):d;
     for(let d=date(p.debut);jour(d)<=p.fin;d=plus(d,1))
@@ -40,6 +40,7 @@
         if(vus.has(String(m.id))){r.ecart++;continue;}
         vus.add(String(m.id));
       }
+      if(onMovement)onMovement(m,d,v);
       r.n++; r[m.type]+=v; points.get(cle(d))[m.type]+=v;
     }
     const pa=new Map(articles.filter(Boolean).map(a=>[String(a.id),nombre(a.pa)]));
@@ -103,10 +104,18 @@
       <select aria-label="Durée de la période"><option value="jour">Jour</option><option value="semaine" selected>7 jours</option><option value="mois">Mois</option><option value="an">Année</option></select>
       <button type="button" class="fp-next" aria-label="Période suivante">›</button></div></div>
       <div class="fp-main" aria-live="polite"></div>
+      <div class="fp-short"><button type="button" class="fp-count" aria-expanded="false" aria-controls="fp-lines"></button><button type="button" class="fp-cash">Ouvrir la caisse →</button></div>
+      <div id="fp-lines" class="fp-lines"></div>
       <details><summary>Évolution et marge sur les ventes de stock</summary>
       <div class="fp-chart"></div><div class="fp-stock fp-detail"></div>
       <div class="fp-row fp-detail"><a href="rentabilite.html">Analyse de rentabilité</a><a href="compta.html">Bilan comptable</a></div></details>
     </section>`;
+    get('.fp-count').onclick=()=>{
+      const toggle=get('.fp-count');
+      toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+      render();
+    };
+    get('.fp-cash').onclick=()=>{if(admin()&&typeof showTab==='function')showTab('mouvements')};
     get('select').value=mode;
     get('select').onchange=e=>{mode=e.target.value;offset=0;render();};
     get('.fp-prev').onclick=()=>{offset--;render();};
@@ -152,9 +161,34 @@
     get('.fp-next').disabled=offset===0;
     const read=k=>{const a=JSON.parse(localStorage.getItem(k)??'[]');if(!Array.isArray(a))throw Error();return a;};
     const main=get('.fp-main'),open=get('details').open;
-    get('.fp-chart').replaceChildren();get('.fp-stock').textContent='';
+    const lines=get('.fp-lines'),count=get('.fp-count'),expanded=count.getAttribute('aria-expanded')==='true';
+    lines.replaceChildren();count.disabled=true;
+    get('.fp-count').textContent='';get('.fp-chart').replaceChildren();get('.fp-stock').textContent='';
     try {
-      const r=bilan(p,read('samassa_mouvements'),open?read('samassa_stock_v2'):[],open?read('samassa_stock_mouvements'):[]);
+      const valid=[];
+      const r=bilan(p,read('samassa_mouvements'),open?read('samassa_stock_v2'):[],open?read('samassa_stock_mouvements'):[],expanded?(m,d,v)=>valid.push({m,d,v}):null);
+      count.disabled=!r.n;
+      count.textContent=r.n+' mouvement'+(r.n===1?'':'s')+(r.n?(expanded?' ▴':' ▾'):'');
+      if(expanded&&valid.length){
+        valid.sort((a,b)=>b.d.localeCompare(a.d));
+        let next=0;
+        function more(){
+          for(const {m,d,v} of valid.slice(next,next+25)){
+            const row=document.createElement('div');row.className='fp-line';
+            const date=document.createElement('small'),label=document.createElement('span'),sum=document.createElement('strong');
+            date.textContent=court(d);label.textContent=m.desc||m.cat||'Mouvement';
+            sum.className=m.type==='entree'?'fp-in':'fp-out';
+            sum.textContent=(m.type==='entree'?'+':'−')+montant(v)+' F';
+            row.append(date,label,sum);lines.append(row);
+          }
+          next+=25;
+          if(next<valid.length){
+            const b=document.createElement('button');b.type='button';b.textContent='Afficher la suite';
+            b.onclick=()=>{b.remove();more()};lines.append(b);
+          }
+        }
+        more();lines.scrollTop=0;
+      }
       const cell=(titre,n,cls)=>'<div class="'+cls+'"><small>'+titre+'</small><strong>'+montant(n)+'</strong></div>';
       main.innerHTML=r.n?'<div class="fp-values">'+cell('Entrées',r.entree,'fp-in')+cell('Sorties',r.sortie,'fp-out')+cell('Flux net',r.net,r.net<0?'fp-out':'')+'</div>':'<small>Aucun mouvement de caisse sur cette période.</small>';
       const warning=s=>{const el=document.createElement('p');el.className='fp-warn';el.textContent=s;main.appendChild(el);};

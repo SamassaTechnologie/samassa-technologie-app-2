@@ -118,22 +118,72 @@
     var grille = document.querySelector('.kpi-grid'), tuiles = document.querySelectorAll('section.cat a.qa'); if (!grille || !tuiles.length) return;
     var K = 'samassa_raccourcis', cpt = {}; try { cpt = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) {}
     document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a.qa'); if (!a) return; var h = a.getAttribute('href'); if (!h) return; cpt[h] = (cpt[h] || 0) + 1; try { localStorage.setItem(K, JSON.stringify(cpt)); } catch (x) {} });
-    function dessiner() {
-      var parHref = {}, dispo = []; tuiles.forEach(function (a) { var h = a.getAttribute('href'); if (a.dataset.cache === '1' || parHref[h]) return; parHref[h] = a; dispo.push(h); });
-      var choix = raccourcis(cpt, dispo, 6), z = document.getElementById('mj-racc'); if (!choix.length) { if (z) z.remove(); return; }
-      if (!z) { z = document.createElement('section'); z.id = 'mj-racc'; z.setAttribute('aria-label', 'Vos raccourcis'); grille.parentNode.insertBefore(z, grille); }
-      z.innerHTML = '<div class="mj-racc-t">⚡ Vos raccourcis <small>les fonctions que vous utilisez le plus</small></div><div class="mj-racc-g"></div>';
-      var g = z.querySelector('.mj-racc-g'); choix.forEach(function (h) { var c = parHref[h].cloneNode(true); c.removeAttribute('data-filtre'); c.style.display = ''; g.appendChild(c); });
+    const preference=()=> 'st.epingles.v1.'+Auth.role+'.'+(Auth.user?.uid||'local');
+    function disponibles(){
+      const all=new Map();
+      if(typeof Auth==='undefined'||!Auth.role)return all;
+      for(const a of tuiles){
+        const h=a.getAttribute('href');
+        if(!h||h==='#'||a.hidden||a.dataset.cache==='1'||!Auth.canPage(h))continue;
+        all.set(h,a);
+      }
+      return all;
     }
-    dessiner(); setTimeout(dessiner, 1500);   /* après l'application des droits de l'utilisateur */
-    /* Carte « Quoi de neuf » affichée une seule fois */
-    var V = '2026.1', KV = 'samassa_maj_vue', vue = ''; try { vue = localStorage.getItem(KV) || ''; } catch (e) {}
-    if (vue !== V) {
-      var n = document.createElement('section'); n.id = 'mj-neuf';
-      n.innerHTML = '<div class="mj-racc-t">🎉 Mise à jour 2026</div><ul><li>Reçus, factures et devis : tout tient dans l\'écran du téléphone, tous les boutons sont visibles.</li><li>Tickets avec logo, heure, numéros lisibles, et un avertissement si le QR manque.</li><li>Vos clients sont proposés pendant la saisie du nom : le téléphone se remplit tout seul.</li><li>Bons claviers (chiffres, téléphone), plus de zoom gênant sur iPhone.</li><li>« Vos raccourcis » : vos fonctions les plus utilisées en haut du tableau de bord.</li></ul><button type="button" id="mj-neuf-ok">J\'ai compris</button>';
-      grille.parentNode.insertBefore(n, grille);
-      n.querySelector('#mj-neuf-ok').onclick = function () { try { localStorage.setItem(KV, V); } catch (e) {} n.remove(); };
+    function lireChoix(all){
+      try{
+        const arr=JSON.parse(localStorage.getItem(preference()));
+        if(Array.isArray(arr))return [...new Set(arr)].filter(h=>all.has(h)).slice(0,6);
+      }catch{}
+      return [];
     }
+    function modifier(){
+      const all=disponibles();if(!all.size)return;
+      const key=preference(), pins=new Set(lireChoix(all));
+      const d=document.createElement('dialog');d.id='st-pins';
+      d.innerHTML='<header><h2>Mes raccourcis</h2><button type="button" aria-label="Fermer">×</button></header><p>Choisissez jusqu’à 6 outils sur cet appareil. Les places libres affichent les outils les plus utilisés.</p><input type="search" aria-label="Filtrer les outils" placeholder="Filtrer les outils…"><div class="st-list"></div><footer><button type="button">Réinitialiser</button><button type="button" class="save">Enregistrer</button></footer><small role="status"></small>';
+      const list=d.querySelector('.st-list'),status=d.querySelector('small'),save=d.querySelector('.save');
+      function paint(){
+        for(const node of list.children){
+          const n=[...pins].indexOf(node.dataset.href);
+          node.setAttribute('aria-pressed',String(n>=0));node.lastChild.textContent=n<0?'+':String(n+1);
+        }
+        status.textContent=pins.size+' / 6 · '+(pins.size===6?'Retirez un outil pour en choisir un autre.':'Ordre de sélection');
+      }
+      for(const [h,a] of all){
+        const b=document.createElement('button');b.type='button';b.dataset.href=h;
+        b.append(document.createTextNode(a.querySelector('.qa-label').textContent.trim()),document.createElement('span'));
+        b.onclick=()=>{if(pins.has(h))pins.delete(h);else if(pins.size<6)pins.add(h);paint();};
+        list.append(b);
+      }
+      const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      d.querySelector('input').oninput=e=>{for(const b of list.children)b.hidden=!norm(b.firstChild.textContent).includes(norm(e.target.value.trim()));};
+      d.querySelector('header button').onclick=()=>d.close();
+      d.querySelector('footer button').onclick=()=>{pins.clear();paint()};
+      save.onclick=()=>{
+        if(key!==preference()){d.close();return;}
+        try{localStorage.setItem(key,JSON.stringify([...pins]));}
+        catch{status.textContent='Stockage indisponible : préférences non enregistrées.';return;}
+        d.close();dessiner();
+      };
+      d.onclose=()=>{d.remove();document.querySelector('#mj-racc button')?.focus()};
+      document.body.append(d);paint();d.showModal();
+    }
+    function dessiner(){
+      const all=disponibles(),pins=lireChoix(all);
+      const choix=[...new Set([...pins,...raccourcis(cpt,[...all.keys()],6)])].slice(0,6);
+      let z=document.getElementById('mj-racc');
+      if(!choix.length){z?.remove();return;}
+      if(!z){z=document.createElement('section');z.id='mj-racc';z.setAttribute('aria-label','Mes raccourcis');grille.before(z);}
+      z.innerHTML='<div class="mj-racc-t">Mes raccourcis<button type="button">Personnaliser</button></div><div class="mj-racc-g"></div>';
+      z.querySelector('button').onclick=modifier;
+      for(const h of choix){
+        const c=all.get(h).cloneNode(true);c.removeAttribute('data-filtre');c.style.display='';
+        z.lastElementChild.append(c);
+      }
+    }
+    window.addEventListener('samassa:role',()=>{document.querySelector('#st-pins')?.close();dessiner()});
+    dessiner();setTimeout(dessiner,1500);
+
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { init(); tableauDeBord(); }); else { init(); tableauDeBord(); }
 })(typeof window !== 'undefined' ? window : globalThis);

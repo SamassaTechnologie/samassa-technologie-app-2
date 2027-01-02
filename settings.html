@@ -47,7 +47,7 @@ body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased
 
   <!-- Infos entreprise -->
   <div class="scard">
-    <div class="scard-hdr">🏢 Informations de l'entreprise</div>
+    <div class="scard-hdr">Coordonnées de l’entreprise</div><p style="padding:12px 16px;font-size:14px;line-height:1.45">Fiche locale sur cet appareil. Ces informations ne changent pas les en-têtes des factures et reçus.</p>
     <div class="scard-body">
       <div class="g2">
         <div class="fg"><label>Nom de l'entreprise</label><input id="bizName" value="SAMASSA TECHNOLOGIE"></div>
@@ -77,7 +77,6 @@ body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased
       <div id="aiStatus" style="font-size:12px;padding:8px 12px;border-radius:8px;margin-bottom:12px;display:none"></div>
       <div style="display:flex;gap:10px">
         <button onclick="testAI()" style="flex:1;padding:10px;background:#EEF2FF;color:#3730A3;border:1.5px solid #C7D2FE;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">🧪 Tester</button>
-        <button onclick="saveAI()" style="flex:2;padding:10px;background:linear-gradient(135deg,#059652,#10B981);color:white;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit">💾 Enregistrer</button>
       </div>
       <div style="margin-top:10px;font-size:11px;color:#7A94AF;line-height:1.7">
         Les clés fournisseurs sont conservées uniquement dans les variables d’environnement Vercel.
@@ -90,10 +89,10 @@ body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased
     <div class="scard-hdr">🔐 Sécurité — Compte administrateur Firebase</div>
     <div class="scard-body">
       <p style="font-size:12px;color:#7A94AF;line-height:1.6;margin-bottom:12px">Le mot de passe de votre compte administrateur Firebase est partagé entre vos appareils. Vous pouvez le modifier ici après vous être reconnecté avec votre mot de passe actuel.</p>
-      <div class="fg"><label>Mot de passe actuel</label><input type="password" id="pwOld" placeholder="Mot de passe actuel"></div>
+      <div class="fg"><label>Mot de passe actuel</label><input type="password" id="pwOld" autocomplete="current-password" placeholder="Mot de passe actuel"></div>
       <div class="g2">
-        <div class="fg"><label>Nouveau mot de passe</label><input type="password" id="pwNew" placeholder="Nouveau mot de passe"></div>
-        <div class="fg"><label>Confirmer</label><input type="password" id="pwConf" placeholder="Confirmer"></div>
+        <div class="fg"><label>Nouveau mot de passe</label><input type="password" id="pwNew" minlength="8" autocomplete="new-password" placeholder="Nouveau mot de passe"></div>
+        <div class="fg"><label>Confirmer</label><input type="password" id="pwConf" autocomplete="new-password" placeholder="Confirmer"></div>
       </div>
       <button class="btn-save" style="background:linear-gradient(135deg,#0A1628,#0070C0)" onclick="changePw()">🔐 Changer le mot de passe</button>
     </div>
@@ -113,7 +112,7 @@ body{font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased
 
   <!-- Version -->
   <div style="text-align:center;padding:16px;color:#C8D8EA;font-size:11px;font-weight:600">
-    SAMASSA TECHNOLOGIE Suite Pro v3.2 — Kayes, Mali<br>
+    SAMASSA TECHNOLOGIE Suite Pro — Kayes, Mali<br>
     <span id="data-info" style="font-size:10px"></span>
   </div>
 </div>
@@ -139,7 +138,7 @@ function toggleAI() {
   inp.type = inp.type==='password' ? 'text' : 'password';
 }
 function saveAI() {
-  document.getElementById('aiKey').value = '';
+  document.getElementById('aiKey').value = 'Géré côté serveur';
   toast('✅ Le service IA est géré par le serveur.', 'success');
   showAIStatus();
 }
@@ -172,7 +171,7 @@ function showAIStatus() {
   const st = document.getElementById('aiStatus');
   st.style.display='block'; st.style.background='#EEF2FF'; st.style.color='#3730A3';
   st.textContent='🔒 Clé IA protégée côté serveur (aucune clé stockée dans ce navigateur).';
-  document.getElementById('aiKey').value = '';
+  document.getElementById('aiKey').value = 'Géré côté serveur';
 }
 async function changePw() {
   const old=document.getElementById('pwOld').value;
@@ -180,7 +179,7 @@ async function changePw() {
   const cf =document.getElementById('pwConf').value;
   if (!old||!nw||!cf) { toast('Remplissez tous les champs', 'error'); return; }
   if (nw !== cf) { toast('Les mots de passe ne correspondent pas', 'error'); return; }
-  if (nw.length < 8) { toast('Minimum 6 caractères', 'error'); return; }
+  if (nw.length < 8) { toast('Minimum 8 caractères', 'error'); return; }
   if (typeof Auth!=='undefined' && Auth.changePassword) {
     const result = await Auth.changePassword(old, nw);
     if (result.ok) { toast('✅ Mot de passe changé avec succès', 'success'); document.getElementById('pwOld').value=document.getElementById('pwNew').value=document.getElementById('pwConf').value=''; }
